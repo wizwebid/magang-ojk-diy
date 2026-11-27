@@ -1636,13 +1636,13 @@ async function savePlotingMagang(uid) {
 
 async function deletePeserta(uid) {
   const p = state.allProfiles.find((x) => x.id === uid); if (!p) return;
-  if (!confirm(`Hapus peserta "${p.nama_lengkap}" (${p.email})? Akun tidak bisa login lagi.`)) return;
-  setBusy(true, 'Menghapus peserta');
-  const { error } = await sb.from('profiles').update({ is_deleted: true, status_aktif: false, status_pendaftaran: 'Ditolak' }).eq('id', uid);
+  if (!confirm(`Hapus permanen peserta "${p.nama_lengkap}" (${p.email}) beserta seluruh data & akun loginnya?`)) return;
+  setBusy(true, 'Menghapus akun & data permanen');
+  const { error } = await sb.rpc('admin_delete_user', { target_user_id: uid });
   setBusy(false);
   if (error) return showToast(error.message, 'error');
-  await logAudit('HAPUS_PESERTA', p.email, { nama: p.nama_lengkap });
-  showToast(`Peserta ${p.nama_lengkap} dihapus`, 'success'); await loadAllData();
+  await logAudit('HAPUS_PESERTA_PERMANEN', p.email, { nama: p.nama_lengkap });
+  showToast(`Akun ${p.nama_lengkap} dihapus permanen`, 'success'); await loadAllData();
 }
 
 $('btn-kalibrasi-gps').addEventListener('click', () => {
