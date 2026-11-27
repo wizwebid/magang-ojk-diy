@@ -69,12 +69,15 @@ if (location.protocol === 'http:' || location.protocol === 'https:') {
   }
 }
 
+const APP_BOOT_TS = Date.now();
 function hideSplash() {
   const el = $('splash-loader');
-  if (el && !el.classList.contains('fade-out')) {
+  if (!el || el.classList.contains('fade-out')) return;
+  const delay = Math.max(0, 850 - (Date.now() - APP_BOOT_TS));
+  setTimeout(() => {
     el.classList.add('fade-out');
-    setTimeout(() => el.classList.add('hidden'), 280);
-  }
+    setTimeout(() => el.classList.add('hidden'), 300);
+  }, delay);
 }
 
 function setBusy(active, text = 'Memproses') {
@@ -239,11 +242,26 @@ async function startFsCamera() {
   }
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: state.facingMode, width: { ideal: 1080 }, height: { ideal: 1440 } },
+      video: {
+        facingMode: state.facingMode,
+        width: { ideal: 1280 },
+        height: { ideal: 960 }
+      },
       audio: false
     });
     state.cameraStream = stream;
-    $('fs-camera-video').srcObject = stream;
+    const videoEl = $('fs-camera-video');
+    videoEl.srcObject = stream;
+    videoEl.classList.toggle('mirrored', state.facingMode === 'user');
+    const track = stream.getVideoTracks()[0];
+    if (track?.getCapabilities && track?.applyConstraints) {
+      try {
+        const cap = track.getCapabilities();
+        if (cap.zoom) {
+          await track.applyConstraints({ advanced: [{ zoom: cap.zoom.min || 1 }] });
+        }
+      } catch { /* ignore unsupported zoom constraint */ }
+    }
   } catch {
     $('fs-camera-fallback').classList.remove('hidden');
   }
@@ -851,11 +869,21 @@ $('btn-open-notif').addEventListener('click', () => {
 function showAuthPanel(which) {
   $('auth-login-panel').classList.toggle('hidden', which !== 'login');
   $('auth-register-panel').classList.toggle('hidden', which !== 'register');
+  $('auth-otp-panel')?.classList.toggle('hidden', which !== 'otp');
   $('auth-forgot-panel').classList.toggle('hidden', which !== 'forgot');
 }
 $('btn-go-register').addEventListener('click', () => showAuthPanel('register'));
 $('btn-go-login').addEventListener('click', () => showAuthPanel('login'));
-$('btn-show-forgot').addEventListener('click', () => showAuthPanel('forgot'));
+$('btn-show-otp')?.addEventListener('click', () => {
+  const em = $('login-email').value.trim();
+  if (em && $('otp-email')) $('otp-email').value = em;
+  showAuthPanel('otp');
+});
+$('btn-otp-back')?.addEventListener('click', () => showAuthPanel('login'));
+$('btn-show-forgot').addEventListener('click', () => {
+  $('forgot-otp-form')?.classList.add('hidden');
+  showAuthPanel('forgot');
+});
 $('btn-back-login').addEventListener('click', () => showAuthPanel('login'));
 bindStrengthMeter('reg-password', 'reg-strength', 'reg-strength-label');
 bindStrengthMeter('new-password-input', 'chg-strength', 'chg-strength-label');
@@ -865,8 +893,15 @@ $('login-form').addEventListener('submit', async (e) => {
   setBusy(true, 'Memverifikasi akun');
   try {
     const { error } = await sb.auth.signInWithPassword({ email: $('login-email').value.trim(), password: $('login-password').value });
-    if (error) throw error;
-    showToast('Berhasil masuk ke Portal Magang OJK DIY', 'success');
+    if (error) {
+      if (/email not confirmed/i.test(error.message || '')) {
+        if ($('otp-email')) $('otp-email').value = $('login-email').value.trim();
+        showAuthPanel('otp');
+        throw new Error('Email belum diverifikasi. Masukkan kode OTP 6 digit dari Gmail Anda.');
+      }
+      throw error;
+    }
+    showToast('Berhasil masuk ke iTrack OJK DIY', 'success');
   } catch (err) { showToast(err.message || 'Email atau password salah', 'error'); }
   finally { setBusy(false); }
 });
@@ -875,10 +910,11 @@ $('register-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const pw = $('reg-password').value, check = evaluatePassword(pw);
   if (!check.valid) return showToast(`Password lemah: ${check.missing.join(', ')}`, 'error');
+  const email = $('reg-email').value.trim();
   setBusy(true, 'Mendaftarkan peserta');
   try {
     const { data, error } = await sb.auth.signUp({
-      email: $('reg-email').value.trim(), password: pw,
+      email, password: pw,
       options: {
         emailRedirectTo: window.location.origin + window.location.pathname,
         data: {
@@ -889,20 +925,82 @@ $('register-form').addEventListener('submit', async (e) => {
       }
     });
     if (error) throw error;
-    showToast(data?.user && !data.session ? 'Pendaftaran terkirim. Konfirmasi email di Gmail lalu tunggu persetujuan Admin' : 'Akun berhasil dibuat', 'success');
-    $('register-form').reset(); showAuthPanel('login');
+    $('register-form').reset();
+    if (data?.user && !data.session) {
+      if ($('otp-email')) $('otp-email').value = email;
+      if ($('otp-code')) $('otp-code').value = '';
+      showAuthPanel('otp');
+      showToast('Kode OTP 6 digit telah dikirim ke Gmail Anda. Masukkan kode di bawah untuk verifikasi.', 'success');
+    } else {
+      showToast('Akun berhasil dibuat', 'success');
+      showAuthPanel('login');
+    }
+  } catch (err) { showToast(err.message, 'error'); }
+  finally { setBusy(false); }
+});
+
+$('otp-verify-form')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = $('otp-email').value.trim();
+  const token = $('otp-code').value.replace(/\D/g, '').trim();
+  if (!email || token.length !== 6) return showToast('Masukkan email dan 6 digit kode OTP', 'error');
+  setBusy(true, 'Memverifikasi kode OTP');
+  try {
+    const { error } = await sb.auth.verifyOtp({ email, token, type: 'signup' });
+    if (error) throw error;
+    $('otp-code').value = '';
+    showToast('Email berhasil diverifikasi! Akun Anda kini aktif.', 'success');
+    showAuthPanel('login');
+  } catch (err) { showToast(err.message || 'Kode OTP tidak valid atau kedaluwarsa', 'error'); }
+  finally { setBusy(false); }
+});
+
+$('btn-otp-resend')?.addEventListener('click', async () => {
+  const email = $('otp-email').value.trim();
+  if (!email) return showToast('Isi alamat email Gmail terlebih dahulu', 'error');
+  setBusy(true, 'Mengirim ulang kode OTP');
+  try {
+    const { error } = await sb.auth.resend({ type: 'signup', email });
+    if (error) throw error;
+    showToast('Kode OTP baru telah dikirim ke Gmail Anda', 'success');
   } catch (err) { showToast(err.message, 'error'); }
   finally { setBusy(false); }
 });
 
 $('forgot-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  setBusy(true, 'Mengirim tautan reset');
+  const email = $('forgot-email').value.trim();
+  if (!email) return showToast('Masukkan email Gmail terdaftar', 'error');
+  setBusy(true, 'Mengirim kode OTP reset');
   try {
-    const { error } = await sb.auth.resetPasswordForEmail($('forgot-email').value.trim(), { redirectTo: window.location.origin + window.location.pathname });
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname });
     if (error) throw error;
-    showToast('Email reset password dikirim ke Gmail Anda', 'success'); showAuthPanel('login');
+    $('forgot-otp-form')?.classList.remove('hidden');
+    showToast('Kode OTP 6 digit telah dikirim ke Gmail Anda. Masukkan kode di bawah.', 'success');
   } catch (err) { showToast(err.message, 'error'); }
+  finally { setBusy(false); }
+});
+
+$('forgot-otp-form')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = $('forgot-email').value.trim();
+  const token = $('forgot-otp-code').value.replace(/\D/g, '').trim();
+  const pw = $('forgot-new-password').value;
+  const check = evaluatePassword(pw);
+  if (!email || token.length !== 6) return showToast('Masukkan 6 digit kode OTP dari Gmail', 'error');
+  if (!check.valid) return showToast(`Password lemah: ${check.missing.join(', ')}`, 'error');
+  setBusy(true, 'Memverifikasi OTP & menyimpan sandi');
+  try {
+    const { error: vErr } = await sb.auth.verifyOtp({ email, token, type: 'recovery' });
+    if (vErr) throw vErr;
+    const { error: uErr } = await sb.auth.updateUser({ password: pw });
+    if (uErr) throw uErr;
+    await logAudit('RESET_PASSWORD_OTP', email);
+    $('forgot-otp-form').reset();
+    $('forgot-otp-form').classList.add('hidden');
+    showToast('Password baru berhasil disimpan!', 'success');
+    showAuthPanel('login');
+  } catch (err) { showToast(err.message || 'Kode OTP tidak valid atau kedaluwarsa', 'error'); }
   finally { setBusy(false); }
 });
 
@@ -1747,6 +1845,69 @@ sb.auth.onAuthStateChange((event) => {
   }
 });
 
+// ==================== KUNCI ZOOM & BACK-GESTURE HAPTIC GUARD ====================
+function initAppScreenGuards() {
+  document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+  document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
+  document.addEventListener('touchmove', (e) => {
+    if (e.touches && e.touches.length > 1) e.preventDefault();
+  }, { passive: false });
+
+  let lastTouchEnd = 0;
+  document.addEventListener('touchend', (e) => {
+    const now = Date.now();
+    if (now - lastTouchEnd <= 300) e.preventDefault();
+    lastTouchEnd = now;
+  }, { passive: false });
+
+  let allowExit = false;
+  try { history.pushState({ iTrackGuard: true }, '', window.location.href); } catch { /* ignore */ }
+
+  window.addEventListener('popstate', () => {
+    if (allowExit) return;
+
+    // 1. Jika kamera full-screen terbuka, tutup kamera dulu
+    if (!$('camera-fullscreen-overlay')?.classList.contains('hidden')) {
+      closeFullScreenCamera();
+      try { history.pushState({ iTrackGuard: true }, '', window.location.href); } catch { /* ignore */ }
+      return;
+    }
+
+    // 2. Jika ada modal terbuka (selain modal keluar), tutup modal dulu
+    const openModal = document.querySelector('.modal-backdrop:not(.hidden):not(#exit-confirm-modal)');
+    if (openModal) {
+      openModal.classList.add('hidden');
+      try { history.pushState({ iTrackGuard: true }, '', window.location.href); } catch { /* ignore */ }
+      return;
+    }
+
+    // 3. Jika sedang di tab selain beranda saat login, kembali ke beranda
+    if (state.session && $('tab-beranda')?.classList.contains('hidden')) {
+      switchTab('beranda');
+      try { history.pushState({ iTrackGuard: true }, '', window.location.href); } catch { /* ignore */ }
+      return;
+    }
+
+    // 4. Haptic feedback + dialog konfirmasi keluar aplikasi
+    try { navigator.vibrate?.([35, 30, 45]); } catch { /* ignore */ }
+    try { history.pushState({ iTrackGuard: true }, '', window.location.href); } catch { /* ignore */ }
+    $('exit-confirm-modal')?.classList.remove('hidden');
+  });
+
+  $('btn-exit-cancel')?.addEventListener('click', () => {
+    $('exit-confirm-modal')?.classList.add('hidden');
+  });
+
+  $('btn-exit-confirm')?.addEventListener('click', () => {
+    try { navigator.vibrate?.(20); } catch { /* ignore */ }
+    allowExit = true;
+    $('exit-confirm-modal')?.classList.add('hidden');
+    window.close();
+    history.go(-2);
+  });
+}
+
+initAppScreenGuards();
 initSwipeToAbsen();
 startClock();
 checkQrVerifyQuery();

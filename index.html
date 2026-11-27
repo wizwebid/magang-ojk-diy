@@ -2,10 +2,15 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#831B1B" />
-  <meta name="description" content="Portal Magang OJK DIY — Learn. Grow. Lead. Absensi Full-Camera GPS 80m dan Logbook Multi-Foto." />
-  <title>Magang OJK DIY | Learn. Grow. Lead.</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="iTrack" />
+  <meta name="application-name" content="iTrack" />
+  <meta name="description" content="iTrack OJK DIY" />
+  <title>iTrack</title>
+  <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./logo-app.png" />
   <link rel="apple-touch-icon" href="./logo-app.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -15,14 +20,13 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <!-- BRANDED IDLE SPLASH SCREEN (LOGO APP BARU) -->
-  <div id="splash-loader" class="splash-loader" aria-label="Memuat Portal Magang OJK DIY">
+  <!-- BRANDED SPLASH SCREEN (BERSIH TANPA TEKS PANJANG) -->
+  <div id="splash-loader" class="splash-loader" aria-label="iTrack">
     <div class="splash-ring-wrap">
       <div class="splash-ring"></div>
-      <img src="./logo-app.png" alt="Logo Aplikasi Magang OJK DIY" class="splash-logo" width="64" height="64" />
+      <img src="./logo-app.png" alt="iTrack" class="splash-logo" width="64" height="64" />
     </div>
-    <div class="splash-slogan">Learn. <span>Grow.</span> Lead.</div>
-    <div class="splash-text">Menyiapkan Portal Magang OJK DIY</div>
+    <div class="splash-slogan"><span>i</span>Track</div>
   </div>
 
   <!-- BUSY ACTION LOADER -->
@@ -41,16 +45,16 @@
       <div class="auth-hero-art">
         <img src="./learn-grow-lead.png" alt="Learn Grow Lead" class="auth-lgl-img" width="176" height="176" fetchpriority="high" />
         <div class="auth-brand-row">
-          <img src="./logo-app.png" alt="Logo Aplikasi Magang OJK DIY" class="auth-app-logo" width="40" height="40" />
+          <img src="./logo-app.png" alt="iTrack" class="auth-app-logo" width="40" height="40" />
           <div style="text-align:left;">
-            <div style="font-size:13.5px; font-weight:600; color:var(--ink);">Magang OJK DIY</div>
+            <div style="font-size:14px; font-weight:700; color:var(--ink);">iTrack</div>
             <div style="font-size:11.5px; color:var(--ink-muted);">Kantor OJK Daerah Istimewa Yogyakarta</div>
           </div>
         </div>
       </div>
 
       <div id="auth-login-panel">
-        <h1 class="auth-slogan">Masuk ke <span class="accent">Portal</span></h1>
+        <h1 class="auth-slogan">Masuk ke <span class="accent">iTrack</span></h1>
         <p class="auth-sub">Gunakan akun Gmail terdaftar untuk presensi dan logbook harian.</p>
         <form id="login-form" novalidate>
           <div class="form-group">
@@ -64,10 +68,11 @@
               <button type="button" class="toggle-pass-btn" data-toggle-pass="login-password">Lihat</button>
             </div>
           </div>
-          <div style="text-align:right; margin-bottom:16px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+            <button type="button" id="btn-show-otp" class="link-btn" style="font-size:12.5px; font-weight:500; color:var(--brand);">Verifikasi kode OTP</button>
             <button type="button" id="btn-show-forgot" class="link-btn" style="font-size:12.5px; font-weight:500; color:var(--ink-muted);">Lupa password</button>
           </div>
-          <button type="submit" id="btn-login-submit" class="btn btn-primary btn-full">Masuk ke portal</button>
+          <button type="submit" id="btn-login-submit" class="btn btn-primary btn-full">Masuk ke iTrack</button>
         </form>
         <div class="auth-switch-foot">
           Belum memiliki akun? <button type="button" id="btn-go-register" class="link-btn">Daftar peserta</button>
@@ -108,15 +113,49 @@
         <div class="auth-switch-foot">Sudah memiliki akun? <button type="button" id="btn-go-login" class="link-btn">Masuk</button></div>
       </div>
 
+      <div id="auth-otp-panel" class="hidden">
+        <h1 class="auth-slogan">Verifikasi <span class="accent">OTP</span></h1>
+        <p class="auth-sub">Masukkan 6 digit kode verifikasi yang dikirim ke kotak masuk Gmail Anda.</p>
+        <form id="otp-verify-form" novalidate>
+          <div class="form-group">
+            <label for="otp-email">Email Gmail</label>
+            <input id="otp-email" type="email" required placeholder="nama@gmail.com" autocomplete="email" />
+          </div>
+          <div class="form-group">
+            <label for="otp-code">Kode OTP (6 digit)</label>
+            <input id="otp-code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="000000" class="otp-input" autocomplete="one-time-code" />
+          </div>
+          <button type="submit" id="btn-otp-submit" class="btn btn-primary btn-full">Verifikasi akun</button>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px;">
+            <button type="button" id="btn-otp-back" class="link-btn" style="font-size:12.5px; color:var(--ink-muted);">Kembali</button>
+            <button type="button" id="btn-otp-resend" class="link-btn" style="font-size:12.5px; color:var(--brand);">Kirim ulang kode</button>
+          </div>
+        </form>
+      </div>
+
       <div id="auth-forgot-panel" class="hidden">
         <h1 class="auth-slogan">Pulihkan <span class="accent">Password</span></h1>
-        <p class="auth-sub">Tautan atur ulang password akan dikirim ke kotak masuk Gmail Anda.</p>
+        <p class="auth-sub">Kode OTP 6 digit akan dikirim ke Gmail terdaftar untuk mengatur ulang sandi.</p>
         <form id="forgot-form" novalidate>
           <div class="form-group"><label for="forgot-email">Email Gmail terdaftar</label><input id="forgot-email" type="email" required placeholder="nama@gmail.com" /></div>
           <div style="display:flex; gap:10px;">
             <button type="button" id="btn-back-login" class="btn btn-secondary" style="flex:1;">Kembali</button>
-            <button type="submit" id="btn-forgot-submit" class="btn btn-primary" style="flex:2;">Kirim email reset</button>
+            <button type="submit" id="btn-forgot-submit" class="btn btn-primary" style="flex:2;">Kirim kode OTP</button>
           </div>
+        </form>
+        <form id="forgot-otp-form" class="hidden" style="margin-top:16px; padding-top:16px; border-top:1px solid var(--border);" novalidate>
+          <div class="form-group">
+            <label for="forgot-otp-code">Kode OTP dari Gmail (6 digit)</label>
+            <input id="forgot-otp-code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="000000" class="otp-input" autocomplete="one-time-code" />
+          </div>
+          <div class="form-group">
+            <label for="forgot-new-password">Password baru</label>
+            <div class="password-wrap">
+              <input id="forgot-new-password" type="password" required minlength="8" placeholder="Min. 8 karakter, huruf besar, angka, simbol" autocomplete="new-password" />
+              <button type="button" class="toggle-pass-btn" data-toggle-pass="forgot-new-password">Lihat</button>
+            </div>
+          </div>
+          <button type="submit" id="btn-forgot-otp-submit" class="btn btn-primary btn-full">Verifikasi & simpan password</button>
         </form>
       </div>
 
@@ -766,6 +805,18 @@
       <h2 class="section-title" style="margin-bottom:10px;">Dokumen resmi Portal Magang OJK DIY</h2>
       <div id="verify-doc-body" style="font-size:13.5px; line-height:1.65;"></div>
       <div style="margin-top:14px; text-align:right;"><button type="button" class="btn btn-primary btn-sm" data-close-modal="verify-doc-modal">Tutup</button></div>
+    </div>
+  </div>
+
+  <div id="exit-confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Konfirmasi keluar aplikasi">
+    <div class="modal-card" style="text-align:center; max-width:320px;">
+      <img src="./logo-app.png" alt="iTrack" width="46" height="46" style="border-radius:50%; margin:0 auto 10px; display:block;" />
+      <h2 class="section-title" style="margin-bottom:6px;">Keluar dari iTrack?</h2>
+      <p style="font-size:13px; color:var(--ink-secondary); margin-bottom:16px;">Apakah Anda yakin ingin menutup aplikasi sekarang?</p>
+      <div style="display:flex; gap:10px;">
+        <button type="button" id="btn-exit-cancel" class="btn btn-secondary" style="flex:1;">Batal</button>
+        <button type="button" id="btn-exit-confirm" class="btn btn-danger" style="flex:1;">Ya, Keluar</button>
+      </div>
     </div>
   </div>
 

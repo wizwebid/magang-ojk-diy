@@ -1,12 +1,12 @@
 {
-  "name": "Portal Magang OJK DIY — Learn. Grow. Lead.",
-  "short_name": "Magang OJK DIY",
-  "description": "Aplikasi PWA Absensi Full-Camera GPS 80m dan Logbook Multi-Foto Internship OJK Daerah Istimewa Yogyakarta.",
+  "name": "iTrack",
+  "short_name": "iTrack",
+  "description": "iTrack OJK DIY",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#F6F7FB",
+  "background_color": "#FFFFFF",
   "theme_color": "#831B1B",
   "lang": "id-ID",
   "icons": [
