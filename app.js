@@ -1333,55 +1333,6 @@ function renderAdminPanels() {
     : '<div class="card state-box">Belum ada logbook peserta</div>';
 
   renderAdminPesertaList();
-    const isSelf = p.id === state.session.user.id;
-    return makeAccCard({
-      title: escapeHtml(p.nama_lengkap),
-      sub: `${escapeHtml(p.role)} · Unit ${escapeHtml(p.unit_kerja)}`,
-      badgeText: p.status_aktif ? 'Aktif' : 'Nonaktif',
-      badgeType: p.status_aktif ? 'badge-ok' : 'badge-err',
-      bodyHtml: `
-        <div class="acc-kv"><span>Email</span><span>${escapeHtml(p.email)}</span></div>
-        <div class="acc-kv"><span>Institusi</span><span>${escapeHtml(p.asal_instansi || '-')} (${escapeHtml(p.jurusan || '-')})</span></div>
-        <div class="acc-kv"><span>NIM / HP</span><span class="mono">${escapeHtml(p.nim_nis || '-')} · ${escapeHtml(p.no_hp || '-')}</span></div>
-        <div class="acc-kv"><span>Periode</span><span class="mono">${escapeHtml(p.tanggal_mulai || '-')} s.d. ${escapeHtml(p.tanggal_selesai || '-')}</span></div>
-        <div style="margin-top:10px; padding:10px; background:var(--surface-soft); border-radius:8px;">
-          <div style="font-size:12px; font-weight:500; margin-bottom:6px;">Ploting Masa Magang</div>
-          <div class="form-row-2" style="gap:8px; margin-bottom:8px;">
-            <input type="date" data-plot-start="${escapeHtml(p.id)}" value="${escapeHtml(p.tanggal_mulai || todayWIB())}" style="min-height:36px; padding:6px 8px; font-size:12px;" />
-            <select data-plot-months="${escapeHtml(p.id)}" style="min-height:36px; padding:6px 8px; font-size:12px;">
-              <option value="1">1 Bulan</option>
-              <option value="2">2 Bulan</option>
-              <option value="3" selected>3 Bulan</option>
-              <option value="4">4 Bulan</option>
-              <option value="5">5 Bulan</option>
-              <option value="6">6 Bulan</option>
-            </select>
-          </div>
-          <button type="button" class="btn btn-secondary btn-sm" data-action="save-ploting" data-id="${escapeHtml(p.id)}">Simpan Ploting</button>
-        </div>
-        <div class="acc-actions">
-          <select data-role-select="${escapeHtml(p.id)}" ${isSelf ? 'disabled' : ''} style="width:auto; min-height:36px; padding:4px 10px;">
-            <option value="peserta" ${p.role === 'peserta' ? 'selected' : ''}>Peserta</option>
-            <option value="mentor" ${p.role === 'mentor' ? 'selected' : ''}>Mentor</option>
-            <option value="admin" ${p.role === 'admin' ? 'selected' : ''}>Admin</option>
-          </select>
-          ${!isSelf ? `<button type="button" class="btn btn-secondary btn-sm" data-action="toggle-aktif" data-id="${escapeHtml(p.id)}">${p.status_aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>` : ''}
-          ${p.cv_path ? `<button type="button" class="btn btn-secondary btn-sm" data-action="preview-media" data-path="${escapeHtml(p.cv_path)}">Unduh CV</button>` : ''}
-          ${!isSelf ? `<button type="button" class="btn btn-danger btn-sm" data-action="delete-peserta" data-id="${escapeHtml(p.id)}">Hapus</button>` : ''}
-        </div>`
-    });
-  }).join('');
-
-  document.querySelectorAll('[data-role-select]').forEach((sel) => {
-    sel.addEventListener('change', async () => {
-      setBusy(true, 'Mengubah peran');
-      const { error } = await sb.from('profiles').update({ role: sel.value }).eq('id', sel.dataset.roleSelect);
-      setBusy(false);
-      if (error) return showToast(error.message, 'error');
-      await logAudit('UBAH_PERAN', sel.dataset.roleSelect, { role: sel.value });
-      showToast('Peran diperbarui', 'success'); await loadAllData();
-    });
-  });
 }
 
 function renderAdminPesertaList() {
