@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#831B1B" />
+  <meta name="description" content="Portal Magang OJK DIY — Learn. Grow. Lead. Absensi Full-Camera GPS 80m dan Logbook Multi-Foto." />
+  <title>Magang OJK DIY | Learn. Grow. Lead.</title>
+  <link rel="icon" type="image/png" href="./logo-app.png" />
+  <link rel="apple-touch-icon" href="./logo-app.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- BRANDED IDLE SPLASH SCREEN (LOGO APP BARU) -->
+  <div id="splash-loader" class="splash-loader" aria-label="Memuat Portal Magang OJK DIY">
+    <div class="splash-ring-wrap">
+      <div class="splash-ring"></div>
+      <img src="./logo-app.png" alt="Logo Aplikasi Magang OJK DIY" class="splash-logo" width="64" height="64" />
+    </div>
+    <div class="splash-slogan">Learn. <span>Grow.</span> Lead.</div>
+    <div class="splash-text">Menyiapkan Portal Magang OJK DIY</div>
+  </div>
+
+  <!-- BUSY ACTION LOADER -->
+  <div id="busy-overlay" class="busy-overlay hidden" role="status" aria-live="polite">
+    <div class="busy-pill">
+      <img src="./logo-app.png" alt="" class="busy-logo" width="26" height="26" />
+      <span id="busy-text">Memproses</span>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- ==================== AUTH SCREEN (LEARN. GROW. LEAD.) ==================== -->
+  <section id="auth-view" class="auth-shell hidden">
+    <div class="auth-card">
+      <div class="auth-hero-art">
+        <img src="./learn-grow-lead.png" alt="Learn Grow Lead" class="auth-lgl-img" width="176" height="176" fetchpriority="high" />
+        <div class="auth-brand-row">
+          <img src="./logo-app.png" alt="Logo Aplikasi Magang OJK DIY" class="auth-app-logo" width="40" height="40" />
+          <div style="text-align:left;">
+            <div style="font-size:13.5px; font-weight:600; color:var(--ink);">Magang OJK DIY</div>
+            <div style="font-size:11.5px; color:var(--ink-muted);">Kantor OJK Daerah Istimewa Yogyakarta</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="auth-login-panel">
+        <h1 class="auth-slogan">Masuk ke <span class="accent">Portal</span></h1>
+        <p class="auth-sub">Gunakan akun Gmail terdaftar untuk presensi dan logbook harian.</p>
+        <form id="login-form" novalidate>
+          <div class="form-group">
+            <label for="login-email">Email Gmail</label>
+            <input id="login-email" type="email" required placeholder="nama@gmail.com" autocomplete="email" />
+          </div>
+          <div class="form-group">
+            <label for="login-password">Password</label>
+            <div class="password-wrap">
+              <input id="login-password" type="password" required placeholder="Masukkan password" autocomplete="current-password" />
+              <button type="button" class="toggle-pass-btn" data-toggle-pass="login-password">Lihat</button>
+            </div>
+          </div>
+          <div style="text-align:right; margin-bottom:16px;">
+            <button type="button" id="btn-show-forgot" class="link-btn" style="font-size:12.5px; font-weight:500; color:var(--ink-muted);">Lupa password</button>
+          </div>
+          <button type="submit" id="btn-login-submit" class="btn btn-primary btn-full">Masuk ke portal</button>
+        </form>
+        <div class="auth-switch-foot">
+          Belum memiliki akun? <button type="button" id="btn-go-register" class="link-btn">Daftar peserta</button>
+        </div>
+      </div>
+
+      <div id="auth-register-panel" class="hidden">
+        <h1 class="auth-slogan">Daftar <span class="accent">Peserta</span></h1>
+        <p class="auth-sub">Learn. Grow. Lead. Lengkapi identitas magang untuk persetujuan Admin.</p>
+        <form id="register-form" novalidate>
+          <div class="form-group"><label for="reg-nama">Nama lengkap</label><input id="reg-nama" type="text" required placeholder="Sesuai KTP atau KTM" /></div>
+          <div class="form-row-2">
+            <div class="form-group"><label for="reg-nim">NIM / NIS</label><input id="reg-nim" type="text" required placeholder="Nomor induk" /></div>
+            <div class="form-group"><label for="reg-hp">No. HP / WA</label><input id="reg-hp" type="tel" required placeholder="08xxxxxxxxxx" /></div>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group"><label for="reg-instansi">Universitas / Sekolah</label><input id="reg-instansi" type="text" required placeholder="Nama institusi" /></div>
+            <div class="form-group"><label for="reg-jurusan">Jurusan / Prodi</label><input id="reg-jurusan" type="text" required placeholder="Program studi" /></div>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group"><label for="reg-unit">Unit kerja</label><select id="reg-unit" required></select></div>
+            <div class="form-group"><label for="reg-mulai">Tanggal mulai</label><input id="reg-mulai" type="date" /></div>
+          </div>
+          <div class="form-group"><label for="reg-email">Email Gmail aktif</label><input id="reg-email" type="email" required placeholder="nama@gmail.com" autocomplete="email" /></div>
+          <div class="form-group">
+            <label for="reg-password">Password kuat</label>
+            <div class="password-wrap">
+              <input id="reg-password" type="password" required minlength="8" placeholder="Min. 8 karakter, huruf besar, angka, simbol" autocomplete="new-password" />
+              <button type="button" class="toggle-pass-btn" data-toggle-pass="reg-password">Lihat</button>
+            </div>
+            <div id="reg-strength">
+              <div class="strength-bars"><div class="strength-bar"></div><div class="strength-bar"></div><div class="strength-bar"></div><div class="strength-bar"></div></div>
+              <div class="field-hint" id="reg-strength-label">Kombinasi huruf besar, kecil, angka, dan simbol</div>
+            </div>
+          </div>
+          <button type="submit" id="btn-register-submit" class="btn btn-primary btn-full">Daftar dan kirim konfirmasi</button>
+        </form>
+        <div class="auth-switch-foot">Sudah memiliki akun? <button type="button" id="btn-go-login" class="link-btn">Masuk</button></div>
+      </div>
+
+      <div id="auth-forgot-panel" class="hidden">
+        <h1 class="auth-slogan">Pulihkan <span class="accent">Password</span></h1>
+        <p class="auth-sub">Tautan atur ulang password akan dikirim ke kotak masuk Gmail Anda.</p>
+        <form id="forgot-form" novalidate>
+          <div class="form-group"><label for="forgot-email">Email Gmail terdaftar</label><input id="forgot-email" type="email" required placeholder="nama@gmail.com" /></div>
+          <div style="display:flex; gap:10px;">
+            <button type="button" id="btn-back-login" class="btn btn-secondary" style="flex:1;">Kembali</button>
+            <button type="submit" id="btn-forgot-submit" class="btn btn-primary" style="flex:2;">Kirim email reset</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="pwa-install-banner" class="hidden" style="margin-top:20px; padding-top:14px; border-top:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:10px;">
+        <span style="font-size:12px; color:var(--ink-secondary);">Pasang aplikasi di layar utama HP</span>
+        <button type="button" id="btn-install-pwa" class="btn btn-secondary btn-sm">Pasang</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== FULL-SCREEN LIVE CAMERA ATTENDANCE HUD ==================== -->
+  <section id="camera-fullscreen-overlay" class="fs-camera-overlay hidden" aria-label="Kamera Presensi Langsung">
+    <video id="fs-camera-video" class="fs-camera-video" autoplay playsinline muted></video>
+    <div id="fs-camera-fallback" class="fs-camera-fallback-msg hidden">
+      <img src="./logo-app.png" alt="Logo App" width="56" height="56" style="border-radius:50%;" />
+      <div style="font-size:14px; font-weight:500;">Kamera langsung memerlukan izin browser</div>
+      <div style="font-size:12px; color:#94A3B8; max-width:280px;">Izinkan akses kamera atau gunakan tombol kamera alternatif di bawah untuk mengambil swafoto langsung.</div>
+      <label for="fallback-camera-input" class="btn btn-primary btn-sm" style="margin-top:6px;">Buka Kamera Perangkat</label>
+      <input id="fallback-camera-input" type="file" accept="image/*" capture="user" class="hidden" />
+    </div>
+
+    <!-- TOP GLASS HUD -->
+    <div class="fs-top-hud">
+      <div class="fs-top-bar">
+        <button type="button" id="btn-close-fs-camera" class="fs-glass-btn">&larr; Tutup</button>
+        <div class="fs-mode-switch" role="tablist">
+          <button type="button" class="fs-mode-btn active" data-fs-mode="WFO">WFO</button>
+          <button type="button" class="fs-mode-btn" data-fs-mode="Luar Kantor">Luar kantor</button>
+        </div>
+        <button type="button" id="btn-flip-camera" class="fs-glass-btn">Putar</button>
+      </div>
+      <div class="fs-gps-strip">
+        <span class="gps-live-dot" id="fs-gps-dot"></span>
+        <span id="fs-gps-badge" class="mono">Mendeteksi lokasi GPS...</span>
+      </div>
+    </div>
+
+    <!-- BOTTOM OVERLAY: MINI-MAP TRANSPARAN + WATERMARK LIVE + SWIPE-TO-ABSEN -->
+    <div class="fs-bottom-hud">
+      <div class="fs-overlay-row">
+        <div class="fs-minimap-box">
+          <div id="fs-mini-map" aria-label="Pratinjau peta lokasi"></div>
+        </div>
+        <div class="fs-watermark-card">
+          <div class="fs-wm-head">
+            <img src="./logo-app.png" alt="" width="18" height="18" />
+            <span id="fs-wm-title">OJK DIY · WFO</span>
+          </div>
+          <div class="mono" id="fs-wm-time">--:--:-- WIB</div>
+          <div id="fs-wm-user">Peserta · Unit</div>
+          <div class="mono" style="color:#CBD5E1;" id="fs-wm-coords">Menunggu GPS</div>
+        </div>
+      </div>
+
+      <input id="fs-lokasi-luar" type="text" class="fs-extra-input hidden" placeholder="Wajib isi lokasi & keperluan dinas luar..." />
+      <input id="fs-catatan" type="text" class="fs-extra-input" placeholder="Catatan singkat kehadiran (opsional)" />
+
+      <div id="swipe-track" class="swipe-track" role="button" tabindex="0" aria-label="Geser atau klik untuk mencatat presensi">
+        <div id="swipe-fill" class="swipe-fill"></div>
+        <div id="swipe-thumb" class="swipe-thumb" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+        </div>
+        <span id="swipe-label" class="swipe-label">Geser atau ketuk untuk Absen Masuk</span>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <button type="button" id="btn-fs-open-riwayat" class="fs-glass-btn" style="font-size:11.5px; min-height:32px;">Riwayat &amp; Izin</button>
+        <button type="button" id="btn-fs-tap-submit" class="fs-glass-btn" style="font-size:11.5px; min-height:32px; background:rgba(255,255,255,0.2);">Ketuk langsung</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== MAIN APP SHELL ==================== -->
+  <div id="app-view" class="hidden">
+    <header class="app-topbar">
+      <div class="topbar-inner">
+        <div class="topbar-brand">
+          <img src="./logo-app.png" alt="Logo Aplikasi" class="topbar-app-logo" width="32" height="32" />
+          <div>
+            <div class="topbar-brand-title">Magang OJK DIY</div>
+            <div class="topbar-brand-sub">Learn. Grow. Lead.</div>
+          </div>
+        </div>
+
+        <nav class="topbar-nav" aria-label="Navigasi desktop">
+          <button type="button" class="top-nav-btn active" data-tab="beranda">Beranda</button>
+          <button type="button" class="top-nav-btn" data-tab="logbook">Logbook</button>
+          <button type="button" class="top-nav-btn" data-open-camera="WFO">Absen</button>
+          <button type="button" class="top-nav-btn" data-tab="laporan">Laporan</button>
+          <button type="button" class="top-nav-btn" data-tab="profil">Profil</button>
+        </nav>
+
+        <div class="topbar-actions">
+          <button type="button" id="topbar-admin-btn" class="admin-pill-btn hidden" data-tab="admin">Admin <span id="topbar-admin-cnt"></span></button>
+          <button type="button" id="btn-install-top" class="btn btn-secondary btn-sm hidden">Pasang</button>
+          <button type="button" id="btn-open-notif" class="icon-btn" aria-label="Notifikasi">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span id="notif-dot" class="notif-dot hidden"></span>
+          </button>
+          <button type="button" id="btn-logout" class="btn btn-ghost btn-sm">Keluar</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-container">
+      <!-- PENDING APPROVAL GATE -->
+      <section id="pending-approval-view" class="card pending-gate hidden">
+        <span class="badge badge-warn" style="margin-bottom:10px;">Menunggu persetujuan admin</span>
+        <h1 class="page-heading" style="margin-bottom:8px;">Akun Anda sedang ditinjau</h1>
+        <p id="pending-message" style="font-size:13px; color:var(--ink-secondary); margin-bottom:16px;"></p>
+        <button type="button" class="btn btn-primary" data-tab="profil">Lengkapi profil dan unggah CV</button>
+      </section>
+
+      <!-- ==================== TAB 1: BERANDA ==================== -->
+      <section id="tab-beranda" class="tab-section">
+        <div class="home-greeting-row">
+          <div>
+            <div class="greeting-eyebrow" id="home-greeting-time">Kantor OJK DIY</div>
+            <h1 class="greeting-title"><span id="home-user-name">Peserta</span> <span class="accent" id="home-unit-accent"></span></h1>
+          </div>
+          <div class="avatar-ring" id="home-avatar">OJ</div>
+        </div>
+
+        <div id="logbook-reminder-banner" class="reminder-banner hidden">
+          <span>Anda belum mengisi logbook kegiatan hari ini.</span>
+          <button type="button" class="btn btn-secondary btn-sm" data-tab="logbook">Isi sekarang</button>
+        </div>
+
+        <div class="home-desktop-grid">
+          <div>
+            <!-- HERO CLOCK + JAM KERJA CARD -->
+            <div class="hero-card">
+              <div class="hero-top-row">
+                <div class="hero-gps-pill">
+                  <span class="gps-live-dot" id="hero-gps-dot"></span>
+                  <span id="hero-gps-label">Mendeteksi GPS</span>
+                </div>
+                <span class="mono" style="font-size:11.5px; color:rgba(255,255,255,0.8);" id="hero-radius-text">Radius 80 m</span>
+              </div>
+              <div class="hero-clock" id="live-clock">--:--:--</div>
+              <div class="hero-date" id="today-date-label">Memuat tanggal</div>
+
+              <!-- WAKTU SUBMIT & DURASI KERJA LIVE -->
+              <div class="shift-strip">
+                <div>
+                  <div class="shift-item-label">Masuk hari ini</div>
+                  <div class="shift-item-val" id="shift-in-time">--:--</div>
+                </div>
+                <div>
+                  <div class="shift-item-label">Pulang hari ini</div>
+                  <div class="shift-item-val" id="shift-out-time">--:--</div>
+                </div>
+                <div>
+                  <div class="shift-item-label">Durasi kerja</div>
+                  <div class="shift-item-val" id="shift-duration-val">0j 00m</div>
+                </div>
+              </div>
+
+              <button type="button" class="btn btn-white btn-full" id="hero-cta-btn" data-open-camera="WFO">Buka kamera presensi</button>
+            </div>
+
+            <!-- RINGKASAN BULAN INI (REAL DATA) -->
+            <div class="summary-strip">
+              <div class="summary-cell"><div class="summary-num" id="sum-hadir">0</div><div class="summary-lbl">Hadir</div></div>
+              <div class="summary-cell"><div class="summary-num" id="sum-telat">0</div><div class="summary-lbl">Terlambat</div></div>
+              <div class="summary-cell"><div class="summary-num" id="sum-izin">0</div><div class="summary-lbl">Izin/Sakit</div></div>
+              <div class="summary-cell"><div class="summary-num" id="sum-log">0</div><div class="summary-lbl">Logbook ACC</div></div>
+            </div>
+
+            <div class="section-row"><h2 class="section-title">Layanan cepat</h2></div>
+            <div class="quick-grid">
+              <button type="button" class="quick-tile" data-open-camera="WFO">
+                <div class="quick-icon-box" aria-hidden="true">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                </div>
+                <div class="quick-label">Kamera WFO</div>
+                <div class="quick-desc">Radius 80 m</div>
+              </button>
+              <button type="button" class="quick-tile" data-open-camera="Luar Kantor">
+                <div class="quick-icon-box" aria-hidden="true">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                </div>
+                <div class="quick-label">Luar kantor</div>
+                <div class="quick-desc">Dinas luar</div>
+              </button>
+              <button type="button" class="quick-tile" data-tab="logbook">
+                <div class="quick-icon-box" aria-hidden="true">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
+                </div>
+                <div class="quick-label">Logbook</div>
+                <div class="quick-desc">Multi-foto</div>
+              </button>
+              <button type="button" class="quick-tile" data-tab="absensi">
+                <div class="quick-icon-box" aria-hidden="true">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h9l4 4v14H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M12 11v5M9.5 13.5h5"/></svg>
+                </div>
+                <div class="quick-label">Izin &amp; Riwayat</div>
+                <div class="quick-desc">Surat &amp; log</div>
+              </button>
+            </div>
+
+            <div class="card" style="margin-bottom:14px;">
+              <div style="display:flex; justify-content:space-between; font-size:12.5px; color:var(--ink-secondary);">
+                <span>Progres masa magang</span>
+                <span class="mono" style="color:var(--brand); font-weight:600;" id="progress-pct">-</span>
+              </div>
+              <div class="progress-track"><div class="progress-fill" id="progress-bar-fill" style="width:0%;"></div></div>
+              <div class="field-hint" id="progress-caption">Isi tanggal mulai dan selesai magang di menu Profil</div>
+            </div>
+          </div>
+
+          <div>
+            <div class="card">
+              <div class="section-row"><h2 class="section-title">Kalender kehadiran</h2><span class="mono" style="font-size:12px; color:var(--ink-muted);" id="cal-month-label">-</span></div>
+              <div class="cal-grid" id="cal-grid"></div>
+              <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:10px; font-size:11.5px; color:var(--ink-muted);">
+                <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:10px; height:10px; border-radius:3px; background:var(--ok-bg); border:1px solid var(--ok-ink);"></span>Hadir Tepat Waktu</span>
+                <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:10px; height:10px; border-radius:3px; background:var(--warn-bg); border:1px solid var(--warn-ink);"></span>Terlambat</span>
+                <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:10px; height:10px; border-radius:3px; background:var(--err-bg); border:1px solid var(--err-ink);"></span>Izin / Sakit</span>
+                <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:10px; height:10px; border-radius:3px; border:1.5px solid var(--brand);"></span>Hari Ini</span>
+              </div>
+            </div>
+            <div class="card">
+              <div class="section-row"><h2 class="section-title">Pengumuman OJK DIY</h2></div>
+              <div id="pengumuman-list"><div class="skeleton-line"></div><div class="skeleton-line" style="width:70%;"></div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: RIWAYAT PRESENSI & PENGAJUAN IZIN ==================== -->
+      <section id="tab-absensi" class="tab-section hidden">
+        <div class="section-row" style="margin-bottom:12px;">
+          <h1 class="page-heading">Riwayat presensi dan izin</h1>
+          <button type="button" class="btn btn-primary btn-sm" data-open-camera="WFO">Buka kamera</button>
+        </div>
+
+        <div class="home-desktop-grid">
+          <div class="card">
+            <h2 class="section-title" style="margin-bottom:10px;">Ajukan izin atau sakit</h2>
+            <div class="form-group">
+              <label for="absensi-jenis-izin">Jenis ketidakhadiran</label>
+              <select id="absensi-jenis-izin"><option value="Izin">Izin</option><option value="Sakit">Sakit</option></select>
+            </div>
+            <div class="form-group">
+              <label for="absensi-catatan-izin">Alasan izin atau sakit</label>
+              <input id="absensi-catatan-izin" type="text" placeholder="Contoh: Izin bimbingan kampus atau sakit demam" />
+            </div>
+            <div class="form-group">
+              <label for="absensi-surat-input">Lampiran surat izin / surat dokter (wajib, PDF atau gambar maks 5 MB)</label>
+              <input id="absensi-surat-input" type="file" accept="image/*,.pdf" required />
+            </div>
+            <button type="button" id="btn-submit-izin" class="btn btn-primary btn-full">Kirim pengajuan</button>
+          </div>
+
+          <div class="card">
+            <h2 class="section-title" style="margin-bottom:10px;">Riwayat kehadiran saya</h2>
+            <div id="absensi-history-list" class="acc-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: LOGBOOK MULTI-FOTO + PENGAJUAN EDIT ==================== -->
+      <section id="tab-logbook" class="tab-section hidden">
+        <h1 class="page-heading" style="margin-bottom:12px;">Logbook kegiatan harian</h1>
+        <div class="home-desktop-grid">
+          <div class="card">
+            <div class="section-row">
+              <h2 class="section-title" id="logbook-form-title">Tulis kegiatan harian</h2>
+              <div style="display:flex; gap:6px;">
+                <button type="button" id="btn-copy-prev-logbook" class="btn btn-secondary btn-sm">Salin kemarin</button>
+                <button type="button" id="btn-cancel-edit-logbook" class="btn btn-ghost btn-sm hidden">Batal edit</button>
+              </div>
+            </div>
+            <form id="logbook-form">
+              <input type="hidden" id="logbook-edit-id" value="" />
+              <div class="form-row-2">
+                <div class="form-group"><label for="logbook-tanggal">Tanggal</label><input id="logbook-tanggal" type="date" required /></div>
+                <div class="form-group"><label for="logbook-unit">Unit kerja</label><select id="logbook-unit" required></select></div>
+              </div>
+              <div class="form-group"><label for="logbook-judul">Judul kegiatan</label><input id="logbook-judul" type="text" required placeholder="Ringkasan pekerjaan hari ini" /></div>
+              <div class="form-group"><label for="logbook-deskripsi">Uraian kegiatan</label><textarea id="logbook-deskripsi" required placeholder="Detail tugas, hasil, dan tindak lanjut"></textarea></div>
+              <div class="form-group">
+                <label for="logbook-foto">Foto kegiatan (bisa pilih 1 sampai 4 foto sekaligus)</label>
+                <input id="logbook-foto" type="file" accept="image/*" multiple />
+                <div id="logbook-photo-preview" class="photo-grid"></div>
+              </div>
+              <button type="submit" id="btn-save-logbook" class="btn btn-primary btn-full">Simpan logbook</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="section-row">
+              <h2 class="section-title">Arsip logbook saya</h2>
+              <select id="logbook-filter-status" aria-label="Filter status" style="width:auto; min-height:36px; padding:4px 10px;">
+                <option value="all">Semua</option><option value="Menunggu">Menunggu</option><option value="Disetujui">Disetujui</option><option value="Revisi">Revisi</option>
+              </select>
+            </div>
+            <div id="logbook-list-container" class="acc-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: UNDUH LAPORAN RESMI (LOGO OJK + ANTI-GEPENG) ==================== -->
+      <section id="tab-laporan" class="tab-section hidden">
+        <h1 class="page-heading" style="margin-bottom:12px;">Unduh laporan resmi OJK</h1>
+        <div class="card" style="margin-bottom:12px;">
+          <div class="form-row-2">
+            <div class="form-group"><label for="export-start">Dari tanggal</label><input id="export-start" type="date" /></div>
+            <div class="form-group"><label for="export-end">Sampai tanggal</label><input id="export-end" type="date" /></div>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group hidden" id="export-peserta-wrap">
+              <label for="export-peserta">Akun peserta (Admin/Mentor)</label>
+              <select id="export-peserta"><option value="all">Semua peserta</option></select>
+            </div>
+            <div class="form-group">
+              <label for="export-absensi-style">Format daftar kehadiran</label>
+              <select id="export-absensi-style">
+                <option value="ojk">Versi resmi OJK (tanda tangan basah + QR)</option>
+                <option value="foto">Versi lengkap dengan foto selfie + GPS + QR</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="export-day-scope">Cakupan Hari Ekspor</label>
+            <select id="export-day-scope">
+              <option value="workdays">Hari Kerja Reguler (Senin–Jumat, tanpa Sabtu–Minggu)</option>
+              <option value="weekend">Khusus Lembur / Akhir Pekan (Sabtu–Minggu saja)</option>
+              <option value="all">Semua Hari (Senin–Minggu)</option>
+            </select>
+          </div>
+          <div class="switch-row">
+            <span style="font-size:12.5px;">Sertakan seluruh hari kerja (Senin-Jumat) di versi OJK</span>
+            <input type="checkbox" id="export-fill-workdays" checked />
+          </div>
+          <button type="button" id="btn-filter-laporan" class="btn btn-secondary btn-sm">Terapkan filter</button>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:12px;">
+          <div class="card">
+            <h2 class="section-title" style="margin-bottom:4px;">Daftar kehadiran (Absensi)</h2>
+            <p class="field-hint" style="margin-bottom:12px;">Kop Logo OJK resmi, penandatangan fleksibel, foto proporsional, &amp; QR verifikasi</p>
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-exp-absensi-pdf">PDF</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-exp-absensi-docx">Word</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-exp-absensi-xlsx">Excel</button>
+            </div>
+          </div>
+          <div class="card">
+            <h2 class="section-title" style="margin-bottom:4px;">Laporan kerja (Logbook + Multi-Foto)</h2>
+            <p class="field-hint" style="margin-bottom:12px;">Per akun lengkap galeri foto kegiatan proporsional anti-gepeng</p>
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-exp-logbook-pdf">PDF + Foto</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-exp-logbook-docx">Word + Foto</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-exp-logbook-xlsx">Excel</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-row"><h2 class="section-title">Pratinjau data</h2><span class="mono" style="font-size:12px; color:var(--ink-muted);" id="laporan-count">0 baris</span></div>
+          <div id="laporan-preview-list" class="acc-list"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 5: PROFIL, VIRTUAL ID CARD & KEAMANAN ==================== -->
+      <section id="tab-profil" class="tab-section hidden">
+        <h1 class="page-heading" style="margin-bottom:12px;">Profil, ID Magang, dan keamanan</h1>
+
+        <!-- VIRTUAL INTERN ID CARD -->
+        <div class="id-card">
+          <div class="id-card-top">
+            <img src="./logo-ojk.png" alt="OJK" style="height:24px; filter:brightness(0) invert(1);" />
+            <span class="badge" style="background:rgba(255,255,255,0.18); color:#FFFFFF;" id="idcard-status">Aktif</span>
+          </div>
+          <div class="id-card-body">
+            <div class="avatar-ring" id="idcard-avatar" style="width:52px; height:52px; border-color:rgba(255,255,255,0.4);">OJ</div>
+            <div>
+              <div style="font-size:16px; font-weight:600;" id="idcard-name">-</div>
+              <div class="id-card-meta" id="idcard-instansi">-</div>
+              <div class="id-card-meta mono" id="idcard-meta">-</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="home-desktop-grid">
+          <div class="card">
+            <h2 class="section-title" style="margin-bottom:12px;">Biodata lengkap</h2>
+            <form id="profil-form">
+              <div class="form-group"><label for="prof-avatar-input">Foto profil</label><input id="prof-avatar-input" type="file" accept="image/*" /></div>
+              <div class="form-group"><label for="prof-email">Email</label><input id="prof-email" type="email" disabled /></div>
+              <div class="form-group"><label for="prof-nama">Nama lengkap</label><input id="prof-nama" type="text" required /></div>
+              <div class="form-row-2">
+                <div class="form-group"><label for="prof-nim">NIM / NIS</label><input id="prof-nim" type="text" /></div>
+                <div class="form-group"><label for="prof-hp">No. HP / WA</label><input id="prof-hp" type="tel" /></div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group"><label for="prof-instansi">Universitas / Sekolah</label><input id="prof-instansi" type="text" /></div>
+                <div class="form-group"><label for="prof-jurusan">Jurusan</label><input id="prof-jurusan" type="text" /></div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group"><label for="prof-unit">Unit kerja</label><select id="prof-unit"></select></div>
+                <div class="form-group"><label for="prof-pembimbing">Pembimbing kampus</label><input id="prof-pembimbing" type="text" /></div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group"><label for="prof-mulai">Mulai magang</label><input id="prof-mulai" type="date" /></div>
+                <div class="form-group"><label for="prof-selesai">Selesai magang</label><input id="prof-selesai" type="date" /></div>
+              </div>
+              <div class="form-group"><label for="prof-bio">Ringkasan keahlian</label><textarea id="prof-bio"></textarea></div>
+              <button type="submit" id="btn-save-profil" class="btn btn-primary btn-full">Simpan profil</button>
+            </form>
+          </div>
+
+          <div>
+            <div class="card">
+              <h2 class="section-title" style="margin-bottom:4px;">Lampiran CV (opsional)</h2>
+              <p class="field-hint" style="margin-bottom:10px;">PDF atau Word (.doc/.docx), maks 5 MB, penyimpanan privat</p>
+              <div id="cv-current-box" class="hidden" style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 12px; background:var(--surface-soft); border-radius:var(--r-sm); margin-bottom:10px;">
+                <span style="font-weight:500; font-size:12.5px; word-break:break-all;" id="cv-filename-label">-</span>
+                <div style="display:flex; gap:6px; flex-shrink:0;">
+                  <button type="button" id="btn-download-my-cv" class="btn btn-secondary btn-sm">Unduh</button>
+                  <button type="button" id="btn-delete-my-cv" class="btn btn-ghost btn-sm">Hapus</button>
+                </div>
+              </div>
+              <div class="form-group"><input id="prof-cv-input" type="file" accept=".pdf,.doc,.docx" /></div>
+              <button type="button" id="btn-upload-cv" class="btn btn-secondary btn-sm">Unggah CV</button>
+            </div>
+
+            <div class="card">
+              <h2 class="section-title" style="margin-bottom:8px;">Ganti password</h2>
+              <form id="change-password-form" novalidate>
+                <div class="form-group">
+                  <label for="old-password-input">Password lama</label>
+                  <div class="password-wrap"><input id="old-password-input" type="password" required /><button type="button" class="toggle-pass-btn" data-toggle-pass="old-password-input">Lihat</button></div>
+                </div>
+                <div class="form-group">
+                  <label for="new-password-input">Password baru</label>
+                  <div class="password-wrap"><input id="new-password-input" type="password" minlength="8" required /><button type="button" class="toggle-pass-btn" data-toggle-pass="new-password-input">Lihat</button></div>
+                  <div id="chg-strength"><div class="strength-bars"><div class="strength-bar"></div><div class="strength-bar"></div><div class="strength-bar"></div><div class="strength-bar"></div></div><div class="field-hint" id="chg-strength-label">Min. 8 karakter kuat</div></div>
+                </div>
+                <div class="form-group">
+                  <label for="confirm-password-input">Konfirmasi password baru</label>
+                  <div class="password-wrap"><input id="confirm-password-input" type="password" minlength="8" required /><button type="button" class="toggle-pass-btn" data-toggle-pass="confirm-password-input">Lihat</button></div>
+                </div>
+                <button type="submit" id="btn-change-pass" class="btn btn-primary btn-full">Perbarui password</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== PANEL SUPER ADMIN (FULL CRUD) ==================== -->
+      <section id="tab-admin" class="tab-section hidden">
+        <div class="section-row" style="margin-bottom:12px;">
+          <h1 class="page-heading">Pusat kendali admin</h1>
+          <button type="button" class="btn btn-secondary btn-sm" data-tab="beranda">Beranda</button>
+        </div>
+
+        <div class="admin-menu-grid" role="tablist">
+          <button type="button" class="admin-menu-btn active" data-admin-tab="pendaftaran">
+            <span class="admin-icon-wrap" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg></span>
+            <span>Pendaftaran</span>
+            <span id="badge-cnt-daftar" class="admin-badge-pill hidden"></span>
+          </button>
+          <button type="button" class="admin-menu-btn" data-admin-tab="izin">
+            <span class="admin-icon-wrap" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg></span>
+            <span>Absensi &amp; Izin</span>
+            <span id="badge-cnt-izin" class="admin-badge-pill hidden"></span>
+          </button>
+          <button type="button" class="admin-menu-btn" data-admin-tab="logbook">
+            <span class="admin-icon-wrap" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></span>
+            <span>Logbook</span>
+            <span id="badge-cnt-logbook" class="admin-badge-pill hidden"></span>
+          </button>
+          <button type="button" class="admin-menu-btn" data-admin-tab="peserta">
+            <span class="admin-icon-wrap" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+            <span>Peserta &amp; Ploting</span>
+          </button>
+          <button type="button" class="admin-menu-btn" data-admin-tab="kantor">
+            <span class="admin-icon-wrap" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
+            <span>Jam &amp; GPS</span>
+          </button>
+          <button type="button" class="admin-menu-btn" data-admin-tab="kop">
+            <span class="admin-icon-wrap" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg></span>
+            <span>Kop &amp; TTD</span>
+          </button>
+          <button type="button" class="admin-menu-btn" data-admin-tab="pengumuman">
+            <span class="admin-icon-wrap" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span>
+            <span>Pengumuman</span>
+          </button>
+          <button type="button" class="admin-menu-btn" data-admin-tab="audit">
+            <span class="admin-icon-wrap" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span>
+            <span>Audit</span>
+          </button>
+        </div>
+
+        <div id="admin-panel-pendaftaran">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+            <label style="display:inline-flex; align-items:center; gap:6px; margin:0; font-size:12.5px;"><input type="checkbox" data-select-all="daftar" /> Pilih semua</label>
+            <button type="button" class="btn btn-primary btn-sm" data-batch-approve="daftar">Setujui terpilih</button>
+          </div>
+          <div id="admin-daftar-list" class="acc-list"></div>
+        </div>
+        <div id="admin-panel-izin" class="hidden">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+            <label style="display:inline-flex; align-items:center; gap:6px; margin:0; font-size:12.5px;"><input type="checkbox" data-select-all="izin" /> Pilih semua</label>
+            <button type="button" class="btn btn-primary btn-sm" data-batch-approve="izin">Setujui terpilih</button>
+          </div>
+          <div id="admin-izin-list" class="acc-list"></div>
+        </div>
+        <div id="admin-panel-logbook" class="hidden">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+            <label style="display:inline-flex; align-items:center; gap:6px; margin:0; font-size:12.5px;"><input type="checkbox" data-select-all="logbook" /> Pilih semua</label>
+            <button type="button" class="btn btn-primary btn-sm" data-batch-approve="logbook">Setujui terpilih</button>
+          </div>
+          <div id="admin-logbook-list" class="acc-list"></div>
+        </div>
+        <div id="admin-panel-peserta" class="hidden">
+          <div class="form-group" style="margin-bottom:10px;">
+            <input id="admin-search-peserta" type="search" placeholder="Cari nama, email, atau unit peserta..." />
+          </div>
+          <div id="admin-peserta-list" class="acc-list"></div>
+        </div>
+
+        <div id="admin-panel-kantor" class="card hidden">
+          <h2 class="section-title" style="margin-bottom:12px;">Pengaturan jam kerja, GPS, dan aturan</h2>
+          <form id="kantor-form">
+            <div class="form-row-2">
+              <div class="form-group"><label for="cfg-jam-masuk">Jam masuk (WIB)</label><input id="cfg-jam-masuk" type="time" required /></div>
+              <div class="form-group"><label for="cfg-jam-pulang">Jam pulang minimal (WIB)</label><input id="cfg-jam-pulang" type="time" required /></div>
+            </div>
+            <div class="form-row-2">
+              <div class="form-group"><label for="cfg-nama">Nama lokasi kantor</label><input id="cfg-nama" type="text" required /></div>
+              <div class="form-group"><label for="cfg-radius">Radius geofence (meter)</label><input id="cfg-radius" type="number" min="20" max="5000" required /></div>
+            </div>
+            <div class="form-group"><label for="cfg-alamat">Alamat kantor</label><input id="cfg-alamat" type="text" required /></div>
+            <div class="form-row-2">
+              <div class="form-group"><label for="cfg-lat">Latitude</label><input id="cfg-lat" type="number" step="any" required /></div>
+              <div class="form-group"><label for="cfg-lng">Longitude</label><input id="cfg-lng" type="number" step="any" required /></div>
+            </div>
+            <div style="margin-bottom:12px;"><button type="button" id="btn-kalibrasi-gps" class="btn btn-secondary btn-sm">Ambil koordinat GPS perangkat</button></div>
+            <div class="form-group"><label for="cfg-units">Daftar unit kerja (pisahkan koma)</label><input id="cfg-units" type="text" required /></div>
+            <div class="switch-row"><div><div style="font-weight:500;">Lock GPS wajib WFO</div><div class="field-hint" style="margin:0;">Tolak absen WFO di luar radius kantor</div></div><input type="checkbox" id="cfg-lock-gps" /></div>
+            <div class="switch-row"><div><div style="font-weight:500;">Izinkan absen luar kantor</div><div class="field-hint" style="margin:0;">Dinas luar dengan approval admin</div></div><input type="checkbox" id="cfg-luar-kantor" /></div>
+            <div class="switch-row"><div><div style="font-weight:500;">Wajib approval pendaftaran</div><div class="field-hint" style="margin:0;">Peserta baru tunggu persetujuan admin</div></div><input type="checkbox" id="cfg-wajib-approval" /></div>
+            <button type="submit" class="btn btn-primary btn-full">Simpan jam dan pengaturan GPS</button>
+          </form>
+        </div>
+
+        <div id="admin-panel-kop" class="card hidden">
+          <h2 class="section-title" style="margin-bottom:12px;">Pengaturan kop surat dan penandatangan</h2>
+          <form id="kop-form">
+            <div class="form-row-2">
+              <div class="form-group"><label for="kop-judul-absensi">Judul absensi</label><input id="kop-judul-absensi" type="text" required /></div>
+              <div class="form-group"><label for="kop-judul-logbook">Judul logbook</label><input id="kop-judul-logbook" type="text" required /></div>
+            </div>
+            <div class="form-row-2">
+              <div class="form-group"><label for="kop-satuan">Satuan kerja</label><input id="kop-satuan" type="text" required /></div>
+              <div class="form-group"><label for="kop-unit">Unit kerja</label><input id="kop-unit" type="text" required /></div>
+            </div>
+            <div class="form-row-2">
+              <div class="form-group"><label for="kop-gedung">Gedung</label><input id="kop-gedung" type="text" required /></div>
+              <div class="form-group"><label for="kop-sistem">Nama sistem footer</label><input id="kop-sistem" type="text" required /></div>
+            </div>
+            <div class="form-row-2">
+              <div class="form-group"><label for="ttd-label">Label (Mengetahui,)</label><input id="ttd-label" type="text" required /></div>
+              <div class="form-group"><label for="ttd-jabatan">Jabatan penandatangan</label><input id="ttd-jabatan" type="text" required /></div>
+            </div>
+            <div class="form-row-2">
+              <div class="form-group"><label for="ttd-nama">Nama penandatangan</label><input id="ttd-nama" type="text" required /></div>
+              <div class="form-group"><label for="ttd-kota">Kota cetak</label><input id="ttd-kota" type="text" required /></div>
+            </div>
+            <div class="form-group"><label for="kop-logo-input">Ganti logo kop (opsional, bawaan pakai Logo Resmi OJK)</label><input id="kop-logo-input" type="file" accept="image/png,image/jpeg" /></div>
+            <div class="switch-row"><div><div style="font-weight:500;">Tampilkan QR verifikasi</div><div class="field-hint" style="margin:0;">Cetak kode dan QR di footer PDF/Word</div></div><input type="checkbox" id="kop-tampilkan-qr" /></div>
+            <button type="submit" class="btn btn-primary btn-full">Simpan kop dan penandatangan</button>
+          </form>
+        </div>
+
+        <div id="admin-panel-pengumuman" class="card hidden">
+          <form id="pengumuman-form" style="margin-bottom:14px;">
+            <div class="form-group"><label for="ann-judul">Judul pengumuman</label><input id="ann-judul" type="text" required /></div>
+            <div class="form-group"><label for="ann-isi">Isi pengumuman</label><textarea id="ann-isi" required></textarea></div>
+            <button type="submit" class="btn btn-primary btn-full">Terbitkan pengumuman</button>
+          </form>
+          <div id="admin-pengumuman-list" class="acc-list"></div>
+        </div>
+
+        <div id="admin-panel-audit" class="acc-list hidden"></div>
+      </section>
+    </main>
+
+    <!-- TEPAT 5 MENU BOTTOM NAV (TENGAH = LANGSUNG BUKA FULL-SCREEN KAMERA ABSEN) -->
+    <nav class="bottom-nav" aria-label="Navigasi utama 5 menu">
+      <button type="button" class="bottom-nav-btn active" data-tab="beranda">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/></svg>
+        <span>Beranda</span>
+      </button>
+      <button type="button" class="bottom-nav-btn" data-tab="logbook">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
+        <span>Logbook</span>
+      </button>
+      <button type="button" class="bottom-nav-fab" data-open-camera="WFO" aria-label="Buka Kamera Absen">
+        <span class="fab-circle">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+            <circle cx="12" cy="13" r="4"/>
+          </svg>
+        </span>
+        <span>Absen</span>
+      </button>
+      <button type="button" class="bottom-nav-btn" data-tab="laporan">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg>
+        <span>Laporan</span>
+      </button>
+      <button type="button" class="bottom-nav-btn" data-tab="profil">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
+        <span>Profil</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODALS -->
+  <div id="recovery-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h2 class="section-title" style="margin-bottom:8px;">Atur password baru</h2>
+      <form id="recovery-form">
+        <div class="form-group">
+          <label for="recovery-password">Password baru</label>
+          <div class="password-wrap"><input id="recovery-password" type="password" minlength="8" required /><button type="button" class="toggle-pass-btn" data-toggle-pass="recovery-password">Lihat</button></div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Simpan password baru</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="image-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card" style="text-align:center;">
+      <img id="modal-image-src" src="" alt="Lampiran" style="max-width:100%; max-height:70vh; border-radius:10px; margin-bottom:12px;" />
+      <div><button type="button" class="btn btn-secondary btn-sm" data-close-modal="image-modal">Tutup</button></div>
+    </div>
+  </div>
+
+  <div id="verify-doc-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <span class="badge badge-ok" style="margin-bottom:10px;">Verifikasi keaslian dokumen</span>
+      <h2 class="section-title" style="margin-bottom:10px;">Dokumen resmi Portal Magang OJK DIY</h2>
+      <div id="verify-doc-body" style="font-size:13.5px; line-height:1.65;"></div>
+      <div style="margin-top:14px; text-align:right;"><button type="button" class="btn btn-primary btn-sm" data-close-modal="verify-doc-modal">Tutup</button></div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" defer></script>
+  <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
+  <script src="./export.js" defer></script>
+  <script src="./app.js" defer></script>
+</body>
+</html>
