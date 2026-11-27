@@ -1333,6 +1333,18 @@ function renderAdminPanels() {
     : '<div class="card state-box">Belum ada logbook peserta</div>';
 
   renderAdminPesertaList();
+
+  $('admin-pengumuman-list').innerHTML = state.pengumuman.map((p) => makeAccCard({
+    title: escapeHtml(p.judul), sub: fmtDateTimeWIB(p.created_at),
+    bodyHtml: `<p style="margin-bottom:10px;">${escapeHtml(p.isi)}</p><button type="button" class="btn btn-danger btn-sm" data-action="delete-pengumuman" data-id="${escapeHtml(p.id)}">Hapus pengumuman</button>`
+  })).join('') || '<div class="state-box">Belum ada pengumuman</div>';
+
+  $('admin-panel-audit').innerHTML = state.auditLogs.length
+    ? state.auditLogs.map((l) => makeAccCard({
+        title: escapeHtml(l.aksi), sub: `${escapeHtml(l.actor_email || '-')} · ${fmtDateTimeWIB(l.created_at)}`,
+        bodyHtml: `<div class="acc-kv"><span>Target</span><span>${escapeHtml(l.target || '-')}</span></div>`
+      })).join('')
+    : '<div class="card state-box">Belum ada log audit</div>';
 }
 
 function renderAdminPesertaList() {
@@ -1438,21 +1450,6 @@ document.addEventListener('click', async (e) => {
     setBusy(false);
   }
 });
-
-  renderAdminPesertaList();
-
-  $('admin-pengumuman-list').innerHTML = state.pengumuman.map((p) => makeAccCard({
-    title: escapeHtml(p.judul), sub: fmtDateTimeWIB(p.created_at),
-    bodyHtml: `<p style="margin-bottom:10px;">${escapeHtml(p.isi)}</p><button type="button" class="btn btn-danger btn-sm" data-action="delete-pengumuman" data-id="${escapeHtml(p.id)}">Hapus pengumuman</button>`
-  })).join('') || '<div class="state-box">Belum ada pengumuman</div>';
-
-  $('admin-panel-audit').innerHTML = state.auditLogs.length
-    ? state.auditLogs.map((l) => makeAccCard({
-        title: escapeHtml(l.aksi), sub: `${escapeHtml(l.actor_email || '-')} · ${fmtDateTimeWIB(l.created_at)}`,
-        bodyHtml: `<div class="acc-kv"><span>Target</span><span>${escapeHtml(l.target || '-')}</span></div>`
-      })).join('')
-    : '<div class="card state-box">Belum ada log audit</div>';
-}
 
 async function approvePendaftaran(uid, status) {
   let catatan = ''; if (status === 'Ditolak') catatan = prompt('Alasan penolakan:') || '';
