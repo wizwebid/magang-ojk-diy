@@ -1845,20 +1845,11 @@ sb.auth.onAuthStateChange((event) => {
   }
 });
 
-// ==================== KUNCI ZOOM & BACK-GESTURE HAPTIC GUARD ====================
+// ==================== KUNCI ZOOM (NON-BLOCKING) & BACK-GESTURE HAPTIC GUARD ====================
 function initAppScreenGuards() {
-  document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
-  document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
-  document.addEventListener('touchmove', (e) => {
-    if (e.touches && e.touches.length > 1) e.preventDefault();
-  }, { passive: false });
-
-  let lastTouchEnd = 0;
-  document.addEventListener('touchend', (e) => {
-    const now = Date.now();
-    if (now - lastTouchEnd <= 300) e.preventDefault();
-    lastTouchEnd = now;
-  }, { passive: false });
+  // Hanya blokir Safari gesture zoom agar scroll touch native tetap 60fps tanpa macet
+  document.addEventListener('gesturestart', (e) => e.preventDefault());
+  document.addEventListener('gesturechange', (e) => e.preventDefault());
 
   let allowExit = false;
   try { history.pushState({ iTrackGuard: true }, '', window.location.href); } catch { /* ignore */ }
