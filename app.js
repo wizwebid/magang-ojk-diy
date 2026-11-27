@@ -487,11 +487,22 @@ async function getSignedUrl(pathOrUrl) {
 }
 
 // ==================== CLOCK, GPS & SMART LOCK ====================
+function getGreetingWIB(date = new Date()) {
+  const hour = Number(new Intl.DateTimeFormat('en-US', {
+    hour: 'numeric', hour12: false, timeZone: 'Asia/Jakarta'
+  }).format(date));
+  if (hour >= 4 && hour < 11) return 'Selamat Pagi,';
+  if (hour >= 11 && hour < 15) return 'Selamat Siang,';
+  if (hour >= 15 && hour < 18) return 'Selamat Sore,';
+  return 'Selamat Malam,';
+}
+
 function startClock() {
   const tick = () => {
     const now = new Date();
     const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Jakarta' }).replace(/\./g, ':');
     const dateStr = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
+    if ($('home-greeting-prefix')) $('home-greeting-prefix').textContent = getGreetingWIB(now);
     if ($('live-clock')) $('live-clock').textContent = timeStr;
     if ($('today-date-label')) $('today-date-label').textContent = dateStr;
     if ($('fs-wm-time')) $('fs-wm-time').textContent = `${timeStr} WIB · ${now.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' })}`;
@@ -897,7 +908,7 @@ $('login-form').addEventListener('submit', async (e) => {
       if (/email not confirmed/i.test(error.message || '')) {
         if ($('otp-email')) $('otp-email').value = $('login-email').value.trim();
         showAuthPanel('otp');
-        throw new Error('Email belum diverifikasi. Masukkan kode OTP 6 digit dari Gmail Anda.');
+        throw new Error('Email belum diverifikasi. Masukkan kode OTP 8 digit dari Gmail Anda.');
       }
       throw error;
     }
@@ -930,7 +941,7 @@ $('register-form').addEventListener('submit', async (e) => {
       if ($('otp-email')) $('otp-email').value = email;
       if ($('otp-code')) $('otp-code').value = '';
       showAuthPanel('otp');
-      showToast('Kode OTP 6 digit telah dikirim ke Gmail Anda. Masukkan kode di bawah untuk verifikasi.', 'success');
+      showToast('Kode OTP 8 digit telah dikirim ke Gmail Anda. Masukkan kode di bawah untuk verifikasi.', 'success');
     } else {
       showToast('Akun berhasil dibuat', 'success');
       showAuthPanel('login');
@@ -943,7 +954,7 @@ $('otp-verify-form')?.addEventListener('submit', async (e) => {
   e.preventDefault();
   const email = $('otp-email').value.trim();
   const token = $('otp-code').value.replace(/\D/g, '').trim();
-  if (!email || token.length !== 6) return showToast('Masukkan email dan 6 digit kode OTP', 'error');
+  if (!email || token.length !== 8) return showToast('Masukkan email dan 8 digit kode OTP', 'error');
   setBusy(true, 'Memverifikasi kode OTP');
   try {
     const { error } = await sb.auth.verifyOtp({ email, token, type: 'signup' });
@@ -976,7 +987,7 @@ $('forgot-form').addEventListener('submit', async (e) => {
     const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname });
     if (error) throw error;
     $('forgot-otp-form')?.classList.remove('hidden');
-    showToast('Kode OTP 6 digit telah dikirim ke Gmail Anda. Masukkan kode di bawah.', 'success');
+    showToast('Kode OTP 8 digit telah dikirim ke Gmail Anda. Masukkan kode di bawah.', 'success');
   } catch (err) { showToast(err.message, 'error'); }
   finally { setBusy(false); }
 });
@@ -987,7 +998,7 @@ $('forgot-otp-form')?.addEventListener('submit', async (e) => {
   const token = $('forgot-otp-code').value.replace(/\D/g, '').trim();
   const pw = $('forgot-new-password').value;
   const check = evaluatePassword(pw);
-  if (!email || token.length !== 6) return showToast('Masukkan 6 digit kode OTP dari Gmail', 'error');
+  if (!email || token.length !== 8) return showToast('Masukkan 8 digit kode OTP dari Gmail', 'error');
   if (!check.valid) return showToast(`Password lemah: ${check.missing.join(', ')}`, 'error');
   setBusy(true, 'Memverifikasi OTP & menyimpan sandi');
   try {

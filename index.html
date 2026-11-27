@@ -8,7 +8,18 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="iTrack" />
   <meta name="application-name" content="iTrack" />
-  <meta name="description" content="iTrack OJK DIY" />
+  <meta name="description" content="Portal Presensi GPS & Logbook Harian Peserta Magang Kantor OJK Daerah Istimewa Yogyakarta. Learn. Grow. Lead." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="iTrack OJK DIY" />
+  <meta property="og:title" content="iTrack — OJK DIY" />
+  <meta property="og:description" content="Portal Presensi GPS & Logbook Harian Peserta Magang Kantor OJK Daerah Istimewa Yogyakarta. Learn. Grow. Lead." />
+  <meta property="og:url" content="https://wizwebid.github.io/magang-ojk-diy/" />
+  <meta property="og:image" content="https://wizwebid.github.io/magang-ojk-diy/logo-app.png" />
+  <meta property="og:image:alt" content="Logo iTrack OJK DIY" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="iTrack — OJK DIY" />
+  <meta name="twitter:description" content="Portal Presensi GPS & Logbook Harian Peserta Magang Kantor OJK Daerah Istimewa Yogyakarta. Learn. Grow. Lead." />
+  <meta name="twitter:image" content="https://wizwebid.github.io/magang-ojk-diy/logo-app.png" />
   <title>iTrack</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./logo-app.png" />
@@ -115,15 +126,15 @@
 
       <div id="auth-otp-panel" class="hidden">
         <h1 class="auth-slogan">Verifikasi <span class="accent">OTP</span></h1>
-        <p class="auth-sub">Masukkan 6 digit kode verifikasi yang dikirim ke kotak masuk Gmail Anda.</p>
+        <p class="auth-sub">Masukkan 8 digit kode verifikasi yang dikirim ke kotak masuk Gmail Anda.</p>
         <form id="otp-verify-form" novalidate>
           <div class="form-group">
             <label for="otp-email">Email Gmail</label>
             <input id="otp-email" type="email" required placeholder="nama@gmail.com" autocomplete="email" />
           </div>
           <div class="form-group">
-            <label for="otp-code">Kode OTP (6 digit)</label>
-            <input id="otp-code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="000000" class="otp-input" autocomplete="one-time-code" />
+            <label for="otp-code">Kode OTP (8 digit)</label>
+            <input id="otp-code" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required placeholder="00000000" class="otp-input" autocomplete="one-time-code" />
           </div>
           <button type="submit" id="btn-otp-submit" class="btn btn-primary btn-full">Verifikasi akun</button>
           <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px;">
@@ -135,7 +146,7 @@
 
       <div id="auth-forgot-panel" class="hidden">
         <h1 class="auth-slogan">Pulihkan <span class="accent">Password</span></h1>
-        <p class="auth-sub">Kode OTP 6 digit akan dikirim ke Gmail terdaftar untuk mengatur ulang sandi.</p>
+        <p class="auth-sub">Kode OTP 8 digit akan dikirim ke Gmail terdaftar untuk mengatur ulang sandi.</p>
         <form id="forgot-form" novalidate>
           <div class="form-group"><label for="forgot-email">Email Gmail terdaftar</label><input id="forgot-email" type="email" required placeholder="nama@gmail.com" /></div>
           <div style="display:flex; gap:10px;">
@@ -145,8 +156,8 @@
         </form>
         <form id="forgot-otp-form" class="hidden" style="margin-top:16px; padding-top:16px; border-top:1px solid var(--border);" novalidate>
           <div class="form-group">
-            <label for="forgot-otp-code">Kode OTP dari Gmail (6 digit)</label>
-            <input id="forgot-otp-code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="000000" class="otp-input" autocomplete="one-time-code" />
+            <label for="forgot-otp-code">Kode OTP dari Gmail (8 digit)</label>
+            <input id="forgot-otp-code" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required placeholder="00000000" class="otp-input" autocomplete="one-time-code" />
           </div>
           <div class="form-group">
             <label for="forgot-new-password">Password baru</label>
@@ -273,8 +284,8 @@
       <section id="tab-beranda" class="tab-section">
         <div class="home-greeting-row">
           <div>
-            <div class="greeting-eyebrow" id="home-greeting-time">Kantor OJK DIY</div>
-            <h1 class="greeting-title"><span id="home-user-name">Peserta</span> <span class="accent" id="home-unit-accent"></span></h1>
+            <div class="greeting-eyebrow" id="home-greeting-time">Kantor OJK DIY · Learn. Grow. Lead.</div>
+            <h1 class="greeting-title"><span id="home-greeting-prefix">Selamat Datang,</span> <span id="home-user-name">Peserta</span> <span class="accent" id="home-unit-accent"></span></h1>
           </div>
           <div class="avatar-ring" id="home-avatar">OJ</div>
         </div>
