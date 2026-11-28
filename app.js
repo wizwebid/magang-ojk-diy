@@ -1461,30 +1461,55 @@ function renderAdminLiveBoard() {
     const a = todayAbsMap.get(p.id);
     const hasLog = todayLogSet.has(p.id);
     if (!hasLog) belumLog++;
-    let st = 'Belum Absen', bCls = 'badge-neutral';
+    let st = 'Belum Absen', bCls = 'badge-neutral', subMeta = `Unit ${p.unit_kerja || '-'} · Belum presensi`;
     if (a) {
-      if (a.status_masuk === 'Izin' || a.status_masuk === 'Sakit') { izin++; st = a.status_masuk; bCls = 'badge-err'; }
-      else { hadir++; st = `${a.status_masuk || 'Hadir'} (${fmtTimeWIB(a.jam_masuk)})`; bCls = a.status_masuk === 'Terlambat' ? 'badge-warn' : 'badge-ok'; }
+      if (a.status_masuk === 'Izin' || a.status_masuk === 'Sakit') {
+        izin++; st = a.status_masuk; bCls = 'badge-err';
+        subMeta = `Unit ${p.unit_kerja || '-'} · ${a.catatan || 'Izin/Sakit'}`;
+      } else {
+        hadir++; st = a.status_masuk || 'Hadir';
+        bCls = a.status_masuk === 'Terlambat' ? 'badge-warn' : 'badge-ok';
+        const jamStr = a.jam_masuk ? `${fmtTimeWIB(a.jam_masuk)} WIB` : '-';
+        const plgStr = a.jam_pulang ? ` s.d. ${fmtTimeWIB(a.jam_pulang)}` : '';
+        subMeta = `Unit ${p.unit_kerja || '-'} · ${a.mode_absensi || 'WFO'} ${jamStr}${plgStr}`;
+      }
     } else {
       belumAbsen++;
     }
-    return `<div class="acc-kv"><span>${escapeHtml(p.nama_lengkap)} (${escapeHtml(p.unit_kerja)})</span><span class="badge ${bCls}">${escapeHtml(st)} · ${hasLog ? 'Logbook ✓' : 'Logbook -'}</span></div>`;
+    return `
+      <div class="live-board-row">
+        <div class="live-board-info">
+          <div class="live-board-name">${escapeHtml(p.nama_lengkap)}</div>
+          <div class="live-board-meta">${escapeHtml(subMeta)}</div>
+        </div>
+        <div class="live-board-badges">
+          <span class="badge ${bCls}">${escapeHtml(st)}</span>
+          <span class="badge ${hasLog ? 'badge-ok' : 'badge-neutral'}">${hasLog ? 'Logbook ✓' : 'Blm Logbook'}</span>
+        </div>
+      </div>`;
   }).join('');
 
+  const datePretty = new Date(today + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   box.innerHTML = `
-    <div class="section-row" style="margin-bottom:8px;">
-      <h2 class="section-title">Monitoring hari ini</h2>
-      <span class="mono" style="font-size:11px; color:var(--ink-muted);">${today} · ${activeInterns.length} peserta aktif</span>
+    <div class="live-board-head">
+      <div>
+        <h2 class="section-title" style="margin-bottom:1px;">Monitoring hari ini</h2>
+        <div style="font-size:11.5px; color:var(--ink-muted);">${escapeHtml(datePretty)}</div>
+      </div>
+      <span class="badge badge-brand">${activeInterns.length} Peserta Aktif</span>
     </div>
-    <div class="summary-strip" style="margin-bottom:8px;">
+    <div class="summary-strip" style="margin-bottom:10px;">
       <div class="summary-cell"><div class="summary-num" style="color:var(--ok-ink);">${hadir}</div><div class="summary-lbl">Hadir</div></div>
-      <div class="summary-cell"><div class="summary-num" style="color:var(--ink-muted);">${belumAbsen}</div><div class="summary-lbl">Belum Absen</div></div>
+      <div class="summary-cell"><div class="summary-num" style="color:var(--ink-muted);">${belumAbsen}</div><div class="summary-lbl">Blm Absen</div></div>
       <div class="summary-cell"><div class="summary-num" style="color:var(--err-ink);">${izin}</div><div class="summary-lbl">Izin/Sakit</div></div>
-      <div class="summary-cell"><div class="summary-num" style="color:var(--warn-ink);">${belumLog}</div><div class="summary-lbl">Blm Logbook</div></div>
+      <div class="summary-cell"><div class="summary-num" style="color:var(--warn-ink);">${belumLog}</div><div class="summary-lbl">Blm Log</div></div>
     </div>
-    <details>
-      <summary style="font-size:12px; font-weight:500; color:var(--brand); cursor:pointer;">Lihat rincian status ${activeInterns.length} peserta hari ini</summary>
-      <div style="margin-top:8px;">${rowsHtml || '<div class="field-hint">Belum ada peserta aktif</div>'}</div>
+    <details class="live-board-details">
+      <summary>
+        <span>Rincian status ${activeInterns.length} peserta hari ini</span>
+        ${CHEVRON_SVG}
+      </summary>
+      <div class="live-board-list">${rowsHtml || '<div class="field-hint">Belum ada peserta aktif</div>'}</div>
     </details>`;
 }
 
