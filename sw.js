@@ -1,4 +1,4 @@
-const CACHE_NAME = 'itrack-ojk-diy-v5-3';
+const CACHE_NAME = 'itrack-ojk-diy-v5-4';
 const APP_SHELL = [
   './',
   './index.html',
