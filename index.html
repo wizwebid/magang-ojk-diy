@@ -28,7 +28,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=6.1" />
 </head>
 <body>
   <!-- BRANDED SPLASH SCREEN (BERSIH TANPA TEKS PANJANG) -->
@@ -170,13 +170,13 @@
         </form>
       </div>
 
-      <div id="pwa-install-banner" class="hidden" style="margin-top:20px; padding-top:14px; border-top:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:10px;">
-        <span style="font-size:12px; color:var(--ink-secondary);">Pasang aplikasi di layar utama HP</span>
+      <div id="pwa-install-banner" style="margin-top:16px; padding-top:12px; border-top:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:10px;">
+        <span style="font-size:12px; color:var(--ink-secondary);">Pasang iTrack di layar utama HP</span>
         <button type="button" id="btn-install-pwa" class="btn btn-secondary btn-sm">Pasang</button>
       </div>
 
-      <div class="auth-flazz-footer">
-        <img src="./flazz-ojk-diy.png" alt="Create. Collaborate. Elevate. Powered by Flazz OJK DIY" class="auth-flazz-img" />
+      <div class="auth-flazz-footer" style="margin-top:14px; display:flex; justify-content:center;">
+        <img src="./flazz-ojk-diy.png" alt="Create. Collaborate. Elevate. Powered by Flazz OJK DIY" class="auth-flazz-img" width="175" height="175" style="width:175px; max-width:62%; height:auto; display:block;" />
       </div>
     </div>
   </section>
@@ -626,6 +626,16 @@
                 <button type="submit" id="btn-change-pass" class="btn btn-primary btn-full">Perbarui password</button>
               </form>
             </div>
+
+            <div class="card" id="profil-install-card">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+                <div>
+                  <h2 class="section-title" style="margin-bottom:2px;">Pasang iTrack di HP</h2>
+                  <p class="field-hint" style="margin:0;">Akses lebih cepat dari layar utama tanpa browser</p>
+                </div>
+                <button type="button" id="btn-install-profil" class="btn btn-primary btn-sm">Pasang</button>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -897,7 +907,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" defer></script>
   <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
-  <script src="./export.js" defer></script>
-  <script src="./app.js" defer></script>
+  <script src="./export.js?v=6.1" defer></script>
+  <script src="./app.js?v=6.1" defer></script>
 </body>
 </html>

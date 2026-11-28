@@ -2049,18 +2049,36 @@ async function checkQrVerifyQuery() {
   $('verify-doc-modal').classList.remove('hidden');
 }
 
+const isStandalonePWA = () => window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
+if (isStandalonePWA()) {
+  $('pwa-install-banner')?.classList.add('hidden');
+  $('profil-install-card')?.classList.add('hidden');
+}
+
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault(); state.deferredInstallPrompt = e;
-  $('pwa-install-banner')?.classList.remove('hidden'); $('btn-install-top')?.classList.remove('hidden');
+  if (!isStandalonePWA()) {
+    $('pwa-install-banner')?.classList.remove('hidden');
+    $('btn-install-top')?.classList.remove('hidden');
+  }
 });
 async function handleInstallPWA() {
-  if (!state.deferredInstallPrompt) return;
-  state.deferredInstallPrompt.prompt(); await state.deferredInstallPrompt.userChoice;
+  if (isStandalonePWA()) return showToast('iTrack sudah terpasang di perangkat Anda', 'success');
+  if (!state.deferredInstallPrompt) {
+    return showToast('Ketuk ikon Menu browser (⋮) atau Bagikan lalu pilih "Tambahkan ke Layar Utama" / "Install App"', 'info');
+  }
+  state.deferredInstallPrompt.prompt();
+  const res = await state.deferredInstallPrompt.userChoice;
   state.deferredInstallPrompt = null;
-  $('pwa-install-banner')?.classList.add('hidden'); $('btn-install-top')?.classList.add('hidden');
+  if (res?.outcome === 'accepted') {
+    $('pwa-install-banner')?.classList.add('hidden');
+    $('btn-install-top')?.classList.add('hidden');
+    $('profil-install-card')?.classList.add('hidden');
+  }
 }
 $('btn-install-pwa')?.addEventListener('click', handleInstallPWA);
 $('btn-install-top')?.addEventListener('click', handleInstallPWA);
+$('btn-install-profil')?.addEventListener('click', handleInstallPWA);
 
 sb.auth.onAuthStateChange((event) => {
   if (event === 'PASSWORD_RECOVERY') $('recovery-modal').classList.remove('hidden');

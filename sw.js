@@ -1,14 +1,15 @@
-const CACHE_NAME = 'itrack-ojk-diy-v6-0';
+const CACHE_NAME = 'itrack-ojk-diy-v6-1';
 const APP_SHELL = [
   './',
   './index.html',
-  './styles.css',
-  './app.js',
-  './export.js',
+  './styles.css?v=6.1',
+  './app.js?v=6.1',
+  './export.js?v=6.1',
   './manifest.json',
   './logo-app.png',
   './logo-ojk.png',
-  './learn-grow-lead.png'
+  './learn-grow-lead.png',
+  './flazz-ojk-diy.png'
 ];
 
 self.addEventListener('install', (event) => {
