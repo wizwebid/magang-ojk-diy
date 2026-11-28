@@ -49,10 +49,13 @@ const state = {
   myAbsensi: [],
   myLogbook: [],
   pengumuman: [],
+  myTugas: [],
+  allTugas: [],
   allProfiles: [],
   allAbsensi: [],
   allLogbook: [],
   auditLogs: [],
+  reminderFlags: {},
   signedUrlCache: new Map(),
   deferredInstallPrompt: null
 };
@@ -512,10 +515,54 @@ function startClock() {
     if (row?.jam_masuk && $('shift-duration-val')) {
       $('shift-duration-val').textContent = fmtDuration(row.jam_masuk, row.jam_pulang);
     }
+
+    checkScheduleReminders(now);
   };
   tick();
   setInterval(tick, 1000);
 }
+
+function sendBrowserNotif(title, body, tag) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  try {
+    new Notification(title, { body, icon: './logo-app.png', tag });
+  } catch { /* ignore */ }
+}
+
+function checkScheduleReminders(now = new Date()) {
+  if (!state.session || !state.profile) return;
+  if (state.profile.role !== 'peserta') return;
+  const today = todayWIB();
+  if (isWeekendDate(today)) return;
+  const hm = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' }).format(now);
+  const absToday = state.myAbsensi.find((a) => a.tanggal === today);
+  const hasLogToday = state.myLogbook.some((l) => l.tanggal === today);
+
+  if (hm >= '08:00' && hm <= '09:30' && !absToday && !state.reminderFlags[`in-${today}`]) {
+    state.reminderFlags[`in-${today}`] = true;
+    sendBrowserNotif('Pengingat Absen Masuk · iTrack', 'Waktunya presensi masuk pagi di Kantor OJK DIY.', `in-${today}`);
+  }
+  if (hm >= '16:00' && hm <= '18:00' && absToday?.jam_masuk && !hasLogToday && !state.reminderFlags[`log-${today}`]) {
+    state.reminderFlags[`log-${today}`] = true;
+    sendBrowserNotif('Pengingat Logbook · iTrack', 'Anda belum mengisi logbook kegiatan hari ini.', `log-${today}`);
+  }
+  if (hm >= '16:45' && hm <= '18:30' && absToday?.jam_masuk && !absToday?.jam_pulang && !state.reminderFlags[`out-${today}`]) {
+    state.reminderFlags[`out-${today}`] = true;
+    sendBrowserNotif('Pengingat Absen Pulang · iTrack', 'Jangan lupa melakukan presensi pulang sebelum meninggalkan kantor.', `out-${today}`);
+  }
+}
+
+$('btn-enable-notif')?.addEventListener('click', async () => {
+  if (!('Notification' in window)) return showToast('Browser ini belum mendukung notifikasi pengingat', 'error');
+  const perm = await Notification.requestPermission();
+  if (perm === 'granted') {
+    $('btn-enable-notif').textContent = 'Pengingat aktif';
+    sendBrowserNotif('Pengingat iTrack Aktif', 'Anda akan menerima pengingat absen & tugas mentor.', 'itrack-welcome');
+    showToast('Pengingat browser diaktifkan', 'success');
+  } else {
+    showToast('Izin notifikasi ditolak di pengaturan browser', 'error');
+  }
+});
 
 function applyGpsPosition(pos) {
   const { latitude, longitude } = pos.coords;
@@ -844,6 +891,8 @@ document.addEventListener('click', async (e) => {
   else if (action === 'save-ploting') await savePlotingMagang(id);
   else if (action === 'delete-peserta') await deletePeserta(id);
   else if (action === 'delete-pengumuman') await deletePengumuman(id);
+  else if (action === 'mark-tugas-read') await markTugasRead(id);
+  else if (action === 'delete-tugas') await deleteTugas(id);
 });
 
 function switchTab(tabName) {
@@ -1196,11 +1245,12 @@ async function loadSessionAndInit() {
 
 async function loadAllData() {
   const isStaff = state.profile.role === 'admin' || state.profile.role === 'mentor';
-  const [{ data: kantor }, { data: myAbs }, { data: myLog }, { data: ann }] = await Promise.all([
+  const [{ data: kantor }, { data: myAbs }, { data: myLog }, { data: ann }, { data: myTgs }] = await Promise.all([
     sb.from('pengaturan_kantor').select('*').eq('id', 1).single(),
     sb.from('absensi').select('*').eq('user_id', state.session.user.id).order('tanggal', { ascending: false }).limit(90),
     sb.from('logbook').select('*').eq('user_id', state.session.user.id).order('tanggal', { ascending: false }).limit(120),
-    sb.from('pengumuman').select('*').order('created_at', { ascending: false }).limit(10)
+    sb.from('pengumuman').select('*').order('created_at', { ascending: false }).limit(10),
+    sb.from('tugas_notifikasi').select('*').or(`penerima_id.eq.${state.session.user.id},penerima_id.is.null`).order('created_at', { ascending: false }).limit(30)
   ]);
 
   if (kantor) {
@@ -1227,14 +1277,24 @@ async function loadAllData() {
   state.myAbsensi = myAbs || [];
   state.myLogbook = myLog || [];
   state.pengumuman = ann || [];
-  if (state.pengumuman.length) $('notif-dot').classList.remove('hidden');
+  state.myTugas = myTgs || [];
+  const unreadTugas = state.myTugas.filter((t) => !t.sudah_dibaca);
+  $('notif-dot').classList.toggle('hidden', !state.pengumuman.length && !unreadTugas.length);
+  if (unreadTugas.length && !state.reminderFlags['tugas-toast']) {
+    state.reminderFlags['tugas-toast'] = true;
+    sendBrowserNotif(`Tugas Baru dari ${unreadTugas[0].pengirim_nama}`, unreadTugas[0].judul, `tugas-${unreadTugas[0].id}`);
+  }
+  if ('Notification' in window && Notification.permission === 'granted' && $('btn-enable-notif')) {
+    $('btn-enable-notif').textContent = 'Pengingat aktif';
+  }
 
   if (isStaff) {
-    const [profRes, absRes, logRes, auditRes] = await Promise.all([
+    const [profRes, absRes, logRes, auditRes, tugasRes] = await Promise.all([
       sb.from('profiles').select('*').eq('is_deleted', false).order('created_at', { ascending: false }),
       sb.from('absensi').select('*, profiles!absensi_user_id_fkey(nama_lengkap, nim_nis, unit_kerja)').order('tanggal', { ascending: false }).limit(300),
       sb.from('logbook').select('*, profiles!logbook_user_id_fkey(nama_lengkap, nim_nis, unit_kerja)').order('tanggal', { ascending: false }).limit(300),
-      sb.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(80)
+      sb.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(80),
+      sb.from('tugas_notifikasi').select('*').order('created_at', { ascending: false }).limit(50)
     ]);
     if (logRes.error) showToast(`Error logbook: ${logRes.error.message}`, 'error');
     if (absRes.error) showToast(`Error absensi: ${absRes.error.message}`, 'error');
@@ -1242,6 +1302,7 @@ async function loadAllData() {
     state.allAbsensi = absRes.data || [];
     state.allLogbook = logRes.data || [];
     state.auditLogs = auditRes.data || [];
+    state.allTugas = tugasRes.data || [];
     populatePesertaFilter();
     renderAdminPanels();
   }
@@ -1295,6 +1356,25 @@ function renderHomeAndAbsensi() {
     calHtml += `<div class="${cls}">${d}</div>`;
   }
   $('cal-grid').innerHTML = calHtml;
+
+  $('tugas-list').innerHTML = state.myTugas.length
+    ? state.myTugas.map((t) => {
+        const prioCls = t.prioritas === 'Mendesak' ? 'badge-err' : t.prioritas === 'Penting' ? 'badge-warn' : 'badge-neutral';
+        return `<div style="padding:10px 12px; background:var(--surface-soft); border-left:3px solid ${t.sudah_dibaca ? 'var(--border-strong)' : 'var(--brand)'}; border-radius:0 10px 10px 0; margin-bottom:8px; opacity:${t.sudah_dibaca ? '0.78' : '1'};">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+            <span style="font-weight:600; font-size:13px;">${escapeHtml(t.judul)}</span>
+            <span class="badge ${prioCls}">${escapeHtml(t.prioritas || 'Normal')}</span>
+          </div>
+          <div style="font-size:12.5px; color:var(--ink-secondary); margin-top:4px; white-space:pre-line;">${escapeHtml(t.pesan)}</div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:8px; flex-wrap:wrap;">
+            <span class="mono" style="font-size:10.5px; color:var(--ink-muted);">Dari ${escapeHtml(t.pengirim_nama)}${t.tenggat ? ` · Tenggat ${escapeHtml(t.tenggat)}` : ''}</span>
+            ${!t.sudah_dibaca && t.penerima_id === state.session.user.id
+              ? `<button type="button" class="btn btn-primary btn-sm" style="min-height:28px; padding:3px 10px; font-size:11px;" data-action="mark-tugas-read" data-id="${escapeHtml(t.id)}">Tandai dibaca</button>`
+              : `<span class="badge ${t.sudah_dibaca ? 'badge-ok' : 'badge-brand'}">${t.sudah_dibaca ? 'Sudah dibaca' : 'Siaran aktif'}</span>`}
+          </div>
+        </div>`;
+      }).join('')
+    : '<div class="state-box">Belum ada tugas dari mentor/admin</div>';
 
   $('pengumuman-list').innerHTML = state.pengumuman.length
     ? state.pengumuman.map((p) => `<div style="padding:10px 12px; background:var(--surface-soft); border-left:2px solid var(--brand); border-radius:0 8px 8px 0; margin-bottom:8px;">
@@ -1356,9 +1436,142 @@ function populatePesertaFilter() {
   sel.innerHTML = '<option value="all">Semua peserta</option>' +
     state.allProfiles.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.nama_lengkap)} (${escapeHtml(p.unit_kerja)})</option>`).join('');
   if (cur) sel.value = cur;
+
+  const tSel = $('tugas-penerima');
+  if (tSel) {
+    const tCur = tSel.value;
+    const activeInterns = state.allProfiles.filter((p) => p.role === 'peserta' && p.status_aktif);
+    tSel.innerHTML = '<option value="all">Semua peserta aktif</option>' +
+      activeInterns.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.nama_lengkap)} (${escapeHtml(p.unit_kerja)})</option>`).join('');
+    if (tCur) tSel.value = tCur;
+  }
 }
 
+function renderAdminLiveBoard() {
+  const box = $('admin-live-board');
+  if (!box) return;
+  const today = todayWIB();
+  const activeInterns = state.allProfiles.filter((p) => p.role === 'peserta' && p.status_aktif && p.status_pendaftaran === 'Disetujui');
+  const todayAbsMap = new Map();
+  state.allAbsensi.filter((a) => a.tanggal === today).forEach((a) => todayAbsMap.set(a.user_id, a));
+  const todayLogSet = new Set(state.allLogbook.filter((l) => l.tanggal === today).map((l) => l.user_id));
+
+  let hadir = 0, izin = 0, belumAbsen = 0, belumLog = 0;
+  const rowsHtml = activeInterns.map((p) => {
+    const a = todayAbsMap.get(p.id);
+    const hasLog = todayLogSet.has(p.id);
+    if (!hasLog) belumLog++;
+    let st = 'Belum Absen', bCls = 'badge-neutral';
+    if (a) {
+      if (a.status_masuk === 'Izin' || a.status_masuk === 'Sakit') { izin++; st = a.status_masuk; bCls = 'badge-err'; }
+      else { hadir++; st = `${a.status_masuk || 'Hadir'} (${fmtTimeWIB(a.jam_masuk)})`; bCls = a.status_masuk === 'Terlambat' ? 'badge-warn' : 'badge-ok'; }
+    } else {
+      belumAbsen++;
+    }
+    return `<div class="acc-kv"><span>${escapeHtml(p.nama_lengkap)} (${escapeHtml(p.unit_kerja)})</span><span class="badge ${bCls}">${escapeHtml(st)} · ${hasLog ? 'Logbook ✓' : 'Logbook -'}</span></div>`;
+  }).join('');
+
+  box.innerHTML = `
+    <div class="section-row" style="margin-bottom:8px;">
+      <h2 class="section-title">Monitoring hari ini</h2>
+      <span class="mono" style="font-size:11px; color:var(--ink-muted);">${today} · ${activeInterns.length} peserta aktif</span>
+    </div>
+    <div class="summary-strip" style="margin-bottom:8px;">
+      <div class="summary-cell"><div class="summary-num" style="color:var(--ok-ink);">${hadir}</div><div class="summary-lbl">Hadir</div></div>
+      <div class="summary-cell"><div class="summary-num" style="color:var(--ink-muted);">${belumAbsen}</div><div class="summary-lbl">Belum Absen</div></div>
+      <div class="summary-cell"><div class="summary-num" style="color:var(--err-ink);">${izin}</div><div class="summary-lbl">Izin/Sakit</div></div>
+      <div class="summary-cell"><div class="summary-num" style="color:var(--warn-ink);">${belumLog}</div><div class="summary-lbl">Blm Logbook</div></div>
+    </div>
+    <details>
+      <summary style="font-size:12px; font-weight:500; color:var(--brand); cursor:pointer;">Lihat rincian status ${activeInterns.length} peserta hari ini</summary>
+      <div style="margin-top:8px;">${rowsHtml || '<div class="field-hint">Belum ada peserta aktif</div>'}</div>
+    </details>`;
+}
+
+function renderAdminIzinList() {
+  const q = ($('admin-search-izin')?.value || '').trim().toLowerCase();
+  const st = $('admin-filter-izin-status')?.value || 'all';
+  const list = state.allAbsensi.filter((a) => {
+    const nama = (a.profiles?.nama_lengkap || '').toLowerCase();
+    const unit = (a.profiles?.unit_kerja || '').toLowerCase();
+    if (q && !nama.includes(q) && !unit.includes(q) && !(a.mode_absensi || '').toLowerCase().includes(q)) return false;
+    if (st === 'Menunggu') return a.status_approval === 'Menunggu';
+    if (st !== 'all') return a.status_masuk === st;
+    return true;
+  });
+
+  $('admin-izin-list').innerHTML = list.length
+    ? list.slice(0, 60).map((a) => makeAccCard({
+        checkGroup: 'izin', checkId: a.id,
+        title: `${escapeHtml(a.profiles?.nama_lengkap || '-')} · ${escapeHtml(a.mode_absensi)}`,
+        sub: `<span class="mono">${escapeHtml(a.tanggal)}</span> · ${fmtTimeWIB(a.jam_masuk)} / ${fmtTimeWIB(a.jam_pulang)}`,
+        badgeText: a.status_approval === 'Menunggu' ? 'Menunggu' : (a.status_masuk || '-'),
+        badgeType: badgeClass(a.status_approval === 'Menunggu' ? 'Menunggu' : a.status_masuk),
+        open: a.status_approval === 'Menunggu',
+        bodyHtml: `
+          <div class="acc-kv"><span>Status approval</span><span>${escapeHtml(a.status_approval || 'Disetujui')}</span></div>
+          <div class="acc-kv"><span>Jarak GPS</span><span class="mono">${a.jarak_masuk_meter != null ? `${a.jarak_masuk_meter} m` : '-'}</span></div>
+          ${a.lokasi_luar_kantor ? `<div class="acc-kv"><span>Lokasi luar</span><span>${escapeHtml(a.lokasi_luar_kantor)}</span></div>` : ''}
+          ${a.catatan ? `<div class="acc-kv"><span>Catatan</span><span>${escapeHtml(a.catatan)}</span></div>` : ''}
+          <div class="acc-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-action="approve-absen" data-id="${escapeHtml(a.id)}" data-status="Disetujui">Setujui</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-action="approve-absen" data-id="${escapeHtml(a.id)}" data-status="Ditolak">Tolak</button>
+            ${a.foto_masuk_url ? `<button type="button" class="btn btn-ghost btn-sm" data-action="preview-media" data-path="${escapeHtml(a.foto_masuk_url)}">Selfie masuk</button>` : ''}
+            ${a.foto_pulang_url ? `<button type="button" class="btn btn-ghost btn-sm" data-action="preview-media" data-path="${escapeHtml(a.foto_pulang_url)}">Selfie pulang</button>` : ''}
+            ${a.bukti_izin_path ? `<button type="button" class="btn btn-ghost btn-sm" data-action="preview-media" data-path="${escapeHtml(a.bukti_izin_path)}">Surat</button>` : ''}
+            ${a.lat_masuk ? `<a class="btn btn-ghost btn-sm" href="https://maps.google.com/?q=${a.lat_masuk},${a.lng_masuk}" target="_blank" rel="noopener">Peta</a>` : ''}
+            <button type="button" class="btn btn-danger btn-sm" data-action="delete-absen" data-id="${escapeHtml(a.id)}">Hapus</button>
+          </div>`
+      })).join('')
+    : '<div class="card state-box">Tidak ada data presensi yang cocok</div>';
+}
+
+function renderAdminLogbookList() {
+  const q = ($('admin-search-logbook')?.value || '').trim().toLowerCase();
+  const st = $('admin-filter-logbook-status')?.value || 'all';
+  const list = state.allLogbook.filter((l) => {
+    const nama = (l.profiles?.nama_lengkap || '').toLowerCase();
+    const unit = (l.unit_kerja || '').toLowerCase();
+    const judul = (l.judul || '').toLowerCase();
+    if (q && !nama.includes(q) && !unit.includes(q) && !judul.includes(q)) return false;
+    if (st === 'edit') return l.pengajuan_edit_status === 'Menunggu';
+    if (st !== 'all') return l.status_persetujuan === st;
+    return true;
+  });
+
+  $('admin-logbook-list').innerHTML = list.length
+    ? list.map((l) => {
+        const photos = getLogbookPhotos(l);
+        const hasEditReq = l.pengajuan_edit_status === 'Menunggu';
+        return makeAccCard({
+          checkGroup: 'logbook', checkId: l.id,
+          title: `${escapeHtml(l.profiles?.nama_lengkap || '-')} · ${escapeHtml(l.judul)}`,
+          sub: `<span class="mono">${escapeHtml(l.tanggal)}</span> · Unit ${escapeHtml(l.unit_kerja)}${photos.length ? ` · ${photos.length} foto` : ''}`,
+          badgeText: hasEditReq ? 'Pengajuan edit' : l.status_persetujuan,
+          badgeType: hasEditReq ? 'badge-warn' : badgeClass(l.status_persetujuan),
+          open: l.status_persetujuan === 'Menunggu' || hasEditReq,
+          bodyHtml: `
+            <p style="white-space:pre-line; margin-bottom:8px;">${escapeHtml(l.deskripsi)}</p>
+            ${hasEditReq ? `<div style="padding:8px 10px; background:var(--warn-bg); color:var(--warn-ink); border-radius:8px; font-size:12.5px; margin-bottom:8px;">Pengajuan edit peserta: ${escapeHtml(l.alasan_pengajuan_edit || '-')}</div>` : ''}
+            <div class="acc-actions">
+              ${hasEditReq
+                ? `<button type="button" class="btn btn-primary btn-sm" data-action="approve-edit-req" data-id="${escapeHtml(l.id)}" data-status="Disetujui">Izinkan edit</button><button type="button" class="btn btn-secondary btn-sm" data-action="approve-edit-req" data-id="${escapeHtml(l.id)}" data-status="Ditolak">Tolak edit</button>`
+                : `<button type="button" class="btn btn-primary btn-sm" data-action="review-logbook" data-id="${escapeHtml(l.id)}" data-status="Disetujui">Setujui</button><button type="button" class="btn btn-secondary btn-sm" data-action="review-logbook" data-id="${escapeHtml(l.id)}" data-status="Revisi">Revisi</button>`}
+              ${photos.map((p, idx) => `<button type="button" class="btn btn-ghost btn-sm" data-action="preview-media" data-path="${escapeHtml(p)}">Foto ${idx + 1}</button>`).join('')}
+              <button type="button" class="btn btn-danger btn-sm" data-action="delete-logbook" data-id="${escapeHtml(l.id)}">Hapus</button>
+            </div>`
+        });
+      }).join('')
+    : '<div class="card state-box">Tidak ada logbook yang cocok</div>';
+}
+
+$('admin-search-izin')?.addEventListener('input', renderAdminIzinList);
+$('admin-filter-izin-status')?.addEventListener('change', renderAdminIzinList);
+$('admin-search-logbook')?.addEventListener('input', renderAdminLogbookList);
+$('admin-filter-logbook-status')?.addEventListener('change', renderAdminLogbookList);
+
 function renderAdminPanels() {
+  renderAdminLiveBoard();
   const pendingReg = state.allProfiles.filter((p) => p.status_pendaftaran === 'Menunggu').length;
   const pendingIzin = state.allAbsensi.filter((a) => a.status_approval === 'Menunggu').length;
   const pendingLog = state.allLogbook.filter((l) => l.status_persetujuan === 'Menunggu' || l.pengajuan_edit_status === 'Menunggu').length;
@@ -1389,59 +1602,25 @@ function renderAdminPanels() {
       })).join('')
     : '<div class="card state-box">Belum ada pendaftaran peserta</div>';
 
-  // Full CRUD Absensi & Izin
-  $('admin-izin-list').innerHTML = state.allAbsensi.length
-    ? state.allAbsensi.slice(0, 60).map((a) => makeAccCard({
-        checkGroup: 'izin', checkId: a.id,
-        title: `${escapeHtml(a.profiles?.nama_lengkap || '-')} · ${escapeHtml(a.mode_absensi)}`,
-        sub: `<span class="mono">${escapeHtml(a.tanggal)}</span> · ${fmtTimeWIB(a.jam_masuk)} / ${fmtTimeWIB(a.jam_pulang)}`,
-        badgeText: a.status_approval === 'Menunggu' ? 'Menunggu' : (a.status_masuk || '-'),
-        badgeType: badgeClass(a.status_approval === 'Menunggu' ? 'Menunggu' : a.status_masuk),
-        open: a.status_approval === 'Menunggu',
-        bodyHtml: `
-          <div class="acc-kv"><span>Status approval</span><span>${escapeHtml(a.status_approval || 'Disetujui')}</span></div>
-          <div class="acc-kv"><span>Jarak GPS</span><span class="mono">${a.jarak_masuk_meter != null ? `${a.jarak_masuk_meter} m` : '-'}</span></div>
-          ${a.lokasi_luar_kantor ? `<div class="acc-kv"><span>Lokasi luar</span><span>${escapeHtml(a.lokasi_luar_kantor)}</span></div>` : ''}
-          ${a.catatan ? `<div class="acc-kv"><span>Catatan</span><span>${escapeHtml(a.catatan)}</span></div>` : ''}
-          <div class="acc-actions">
-            <button type="button" class="btn btn-primary btn-sm" data-action="approve-absen" data-id="${escapeHtml(a.id)}" data-status="Disetujui">Setujui</button>
-            <button type="button" class="btn btn-secondary btn-sm" data-action="approve-absen" data-id="${escapeHtml(a.id)}" data-status="Ditolak">Tolak</button>
-            ${a.foto_masuk_url ? `<button type="button" class="btn btn-ghost btn-sm" data-action="preview-media" data-path="${escapeHtml(a.foto_masuk_url)}">Selfie masuk</button>` : ''}
-            ${a.foto_pulang_url ? `<button type="button" class="btn btn-ghost btn-sm" data-action="preview-media" data-path="${escapeHtml(a.foto_pulang_url)}">Selfie pulang</button>` : ''}
-            ${a.bukti_izin_path ? `<button type="button" class="btn btn-ghost btn-sm" data-action="preview-media" data-path="${escapeHtml(a.bukti_izin_path)}">Surat</button>` : ''}
-            ${a.lat_masuk ? `<a class="btn btn-ghost btn-sm" href="https://maps.google.com/?q=${a.lat_masuk},${a.lng_masuk}" target="_blank" rel="noopener">Peta</a>` : ''}
-            <button type="button" class="btn btn-danger btn-sm" data-action="delete-absen" data-id="${escapeHtml(a.id)}">Hapus</button>
-          </div>`
-      })).join('')
-    : '<div class="card state-box">Belum ada data presensi</div>';
-
-  // Full CRUD Logbook + Approval Pengajuan Edit
-  $('admin-logbook-list').innerHTML = state.allLogbook.length
-    ? state.allLogbook.map((l) => {
-        const photos = getLogbookPhotos(l);
-        const hasEditReq = l.pengajuan_edit_status === 'Menunggu';
-        return makeAccCard({
-          checkGroup: 'logbook', checkId: l.id,
-          title: `${escapeHtml(l.profiles?.nama_lengkap || '-')} · ${escapeHtml(l.judul)}`,
-          sub: `<span class="mono">${escapeHtml(l.tanggal)}</span> · Unit ${escapeHtml(l.unit_kerja)}${photos.length ? ` · ${photos.length} foto` : ''}`,
-          badgeText: hasEditReq ? 'Pengajuan edit' : l.status_persetujuan,
-          badgeType: hasEditReq ? 'badge-warn' : badgeClass(l.status_persetujuan),
-          open: l.status_persetujuan === 'Menunggu' || hasEditReq,
-          bodyHtml: `
-            <p style="white-space:pre-line; margin-bottom:8px;">${escapeHtml(l.deskripsi)}</p>
-            ${hasEditReq ? `<div style="padding:8px 10px; background:var(--warn-bg); color:var(--warn-ink); border-radius:8px; font-size:12.5px; margin-bottom:8px;">Pengajuan edit peserta: ${escapeHtml(l.alasan_pengajuan_edit || '-')}</div>` : ''}
-            <div class="acc-actions">
-              ${hasEditReq
-                ? `<button type="button" class="btn btn-primary btn-sm" data-action="approve-edit-req" data-id="${escapeHtml(l.id)}" data-status="Disetujui">Izinkan edit</button><button type="button" class="btn btn-secondary btn-sm" data-action="approve-edit-req" data-id="${escapeHtml(l.id)}" data-status="Ditolak">Tolak edit</button>`
-                : `<button type="button" class="btn btn-primary btn-sm" data-action="review-logbook" data-id="${escapeHtml(l.id)}" data-status="Disetujui">Setujui</button><button type="button" class="btn btn-secondary btn-sm" data-action="review-logbook" data-id="${escapeHtml(l.id)}" data-status="Revisi">Revisi</button>`}
-              ${photos.map((p, idx) => `<button type="button" class="btn btn-ghost btn-sm" data-action="preview-media" data-path="${escapeHtml(p)}">Foto ${idx + 1}</button>`).join('')}
-              <button type="button" class="btn btn-danger btn-sm" data-action="delete-logbook" data-id="${escapeHtml(l.id)}">Hapus</button>
-            </div>`
-        });
-      }).join('')
-    : '<div class="card state-box">Belum ada logbook peserta</div>';
-
+  renderAdminIzinList();
+  renderAdminLogbookList();
   renderAdminPesertaList();
+
+  const profMap = new Map(state.allProfiles.map((p) => [p.id, p]));
+  if ($('admin-tugas-list')) {
+    $('admin-tugas-list').innerHTML = state.allTugas.length
+      ? state.allTugas.map((t) => {
+          const targetName = t.penerima_id ? (profMap.get(t.penerima_id)?.nama_lengkap || 'Peserta') : 'Semua Peserta Aktif';
+          return makeAccCard({
+            title: `${escapeHtml(t.judul)} · ${escapeHtml(targetName)}`,
+            sub: `Dari ${escapeHtml(t.pengirim_nama)} · ${fmtDateTimeWIB(t.created_at)}`,
+            badgeText: t.penerima_id ? (t.sudah_dibaca ? 'Dibaca' : 'Terkirim') : t.prioritas,
+            badgeType: t.sudah_dibaca ? 'badge-ok' : (t.prioritas === 'Mendesak' ? 'badge-err' : 'badge-warn'),
+            bodyHtml: `<p style="margin-bottom:10px; white-space:pre-line;">${escapeHtml(t.pesan)}</p><button type="button" class="btn btn-danger btn-sm" data-action="delete-tugas" data-id="${escapeHtml(t.id)}">Hapus tugas</button>`
+          });
+        }).join('')
+      : '<div class="state-box">Belum ada tugas terkirim</div>';
+  }
 
   $('admin-pengumuman-list').innerHTML = state.pengumuman.map((p) => makeAccCard({
     title: escapeHtml(p.judul), sub: fmtDateTimeWIB(p.created_at),
@@ -1706,6 +1885,42 @@ $('kop-form').addEventListener('submit', async (e) => {
   } catch (err) { showToast(err.message, 'error'); }
   finally { setBusy(false); }
 });
+
+$('tugas-form')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const target = $('tugas-penerima').value;
+  setBusy(true, 'Mengirim notifikasi tugas');
+  const { error } = await sb.from('tugas_notifikasi').insert({
+    pengirim_id: state.session.user.id,
+    pengirim_nama: state.profile?.nama_lengkap || 'Mentor/Admin',
+    penerima_id: target === 'all' ? null : target,
+    judul: $('tugas-judul').value.trim(),
+    pesan: $('tugas-pesan').value.trim(),
+    prioritas: $('tugas-prioritas').value || 'Normal',
+    tenggat: $('tugas-tenggat').value || null
+  });
+  setBusy(false);
+  if (error) return showToast(error.message, 'error');
+  await logAudit('KIRIM_TUGAS', target, { judul: $('tugas-judul').value.trim() });
+  $('tugas-form').reset();
+  showToast('Notifikasi tugas berhasil dikirim', 'success');
+  await loadAllData();
+});
+
+async function markTugasRead(id) {
+  const { error } = await sb.from('tugas_notifikasi').update({ sudah_dibaca: true, dibaca_pada: new Date().toISOString() }).eq('id', id);
+  if (error) return showToast(error.message, 'error');
+  showToast('Tugas ditandai sudah dibaca', 'success');
+  await loadAllData();
+}
+
+async function deleteTugas(id) {
+  if (!confirm('Hapus tugas notifikasi ini?')) return;
+  const { error } = await sb.from('tugas_notifikasi').delete().eq('id', id);
+  if (error) return showToast(error.message, 'error');
+  showToast('Tugas dihapus', 'success');
+  await loadAllData();
+}
 
 $('pengumuman-form').addEventListener('submit', async (e) => {
   e.preventDefault();

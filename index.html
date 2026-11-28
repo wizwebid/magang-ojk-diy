@@ -174,6 +174,10 @@
         <span style="font-size:12px; color:var(--ink-secondary);">Pasang aplikasi di layar utama HP</span>
         <button type="button" id="btn-install-pwa" class="btn btn-secondary btn-sm">Pasang</button>
       </div>
+
+      <div class="auth-flazz-footer">
+        <img src="./flazz-ojk-diy.png" alt="Create. Collaborate. Elevate. Powered by Flazz OJK DIY" class="auth-flazz-img" />
+      </div>
     </div>
   </section>
 
@@ -388,6 +392,13 @@
                 <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:10px; height:10px; border-radius:3px; background:var(--err-bg); border:1px solid var(--err-ink);"></span>Izin / Sakit</span>
                 <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:10px; height:10px; border-radius:3px; border:1.5px solid var(--brand);"></span>Hari Ini</span>
               </div>
+            </div>
+            <div class="card">
+              <div class="section-row">
+                <h2 class="section-title">Tugas &amp; notifikasi</h2>
+                <button type="button" id="btn-enable-notif" class="btn btn-secondary btn-sm" style="min-height:28px; padding:3px 8px; font-size:11px;">Aktifkan pengingat</button>
+              </div>
+              <div id="tugas-list"><div class="state-box">Memuat tugas...</div></div>
             </div>
             <div class="card">
               <div class="section-row"><h2 class="section-title">Pengumuman OJK DIY</h2></div>
@@ -621,10 +632,11 @@
 
       <!-- ==================== PANEL SUPER ADMIN (FULL CRUD) ==================== -->
       <section id="tab-admin" class="tab-section hidden">
-        <div class="section-row" style="margin-bottom:12px;">
+        <div class="section-row" style="margin-bottom:10px;">
           <h1 class="page-heading">Pusat kendali admin</h1>
           <button type="button" class="btn btn-secondary btn-sm" data-tab="beranda">Beranda</button>
         </div>
+        <div id="admin-live-board" class="card" style="margin-bottom:12px;"></div>
 
         <div class="admin-menu-grid" role="tablist">
           <button type="button" class="admin-menu-btn active" data-admin-tab="pendaftaran">
@@ -672,6 +684,17 @@
           <div id="admin-daftar-list" class="acc-list"></div>
         </div>
         <div id="admin-panel-izin" class="hidden">
+          <div class="form-row-2" style="gap:8px; margin-bottom:10px;">
+            <input id="admin-search-izin" type="search" placeholder="Cari nama / unit..." />
+            <select id="admin-filter-izin-status">
+              <option value="all">Semua status</option>
+              <option value="Menunggu">Menunggu approval</option>
+              <option value="Tepat Waktu">Tepat Waktu</option>
+              <option value="Terlambat">Terlambat</option>
+              <option value="Izin">Izin</option>
+              <option value="Sakit">Sakit</option>
+            </select>
+          </div>
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
             <label style="display:inline-flex; align-items:center; gap:6px; margin:0; font-size:12.5px;"><input type="checkbox" data-select-all="izin" /> Pilih semua</label>
             <button type="button" class="btn btn-primary btn-sm" data-batch-approve="izin">Setujui terpilih</button>
@@ -679,6 +702,16 @@
           <div id="admin-izin-list" class="acc-list"></div>
         </div>
         <div id="admin-panel-logbook" class="hidden">
+          <div class="form-row-2" style="gap:8px; margin-bottom:10px;">
+            <input id="admin-search-logbook" type="search" placeholder="Cari nama / judul / unit..." />
+            <select id="admin-filter-logbook-status">
+              <option value="all">Semua status</option>
+              <option value="Menunggu">Menunggu persetujuan</option>
+              <option value="Disetujui">Disetujui</option>
+              <option value="Revisi">Revisi</option>
+              <option value="edit">Pengajuan edit</option>
+            </select>
+          </div>
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
             <label style="display:inline-flex; align-items:center; gap:6px; margin:0; font-size:12.5px;"><input type="checkbox" data-select-all="logbook" /> Pilih semua</label>
             <button type="button" class="btn btn-primary btn-sm" data-batch-approve="logbook">Setujui terpilih</button>
@@ -747,10 +780,36 @@
         </div>
 
         <div id="admin-panel-pengumuman" class="card hidden">
+          <h2 class="section-title" style="margin-bottom:10px;">Kirim tugas / notifikasi ke peserta</h2>
+          <form id="tugas-form" style="margin-bottom:18px; padding-bottom:16px; border-bottom:1px solid var(--border);">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="tugas-penerima">Tujuan peserta aktif</label>
+                <select id="tugas-penerima" required><option value="all">Semua peserta aktif</option></select>
+              </div>
+              <div class="form-group">
+                <label for="tugas-prioritas">Prioritas</label>
+                <select id="tugas-prioritas">
+                  <option value="Normal">Normal</option>
+                  <option value="Penting">Penting</option>
+                  <option value="Mendesak">Mendesak</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row-2">
+              <div class="form-group"><label for="tugas-judul">Judul tugas / instruksi</label><input id="tugas-judul" type="text" required placeholder="Mis. Rekap data LMS bulan ini" /></div>
+              <div class="form-group"><label for="tugas-tenggat">Tenggat (opsional)</label><input id="tugas-tenggat" type="date" /></div>
+            </div>
+            <div class="form-group"><label for="tugas-pesan">Detail tugas / pesan notifikasi</label><textarea id="tugas-pesan" required placeholder="Tulis instruksi tugas untuk peserta..."></textarea></div>
+            <button type="submit" class="btn btn-primary btn-full">Kirim notifikasi tugas</button>
+          </form>
+          <div id="admin-tugas-list" class="acc-list" style="margin-bottom:18px;"></div>
+
+          <h2 class="section-title" style="margin-bottom:10px;">Terbitkan pengumuman umum</h2>
           <form id="pengumuman-form" style="margin-bottom:14px;">
             <div class="form-group"><label for="ann-judul">Judul pengumuman</label><input id="ann-judul" type="text" required /></div>
             <div class="form-group"><label for="ann-isi">Isi pengumuman</label><textarea id="ann-isi" required></textarea></div>
-            <button type="submit" class="btn btn-primary btn-full">Terbitkan pengumuman</button>
+            <button type="submit" class="btn btn-secondary btn-full">Terbitkan pengumuman</button>
           </form>
           <div id="admin-pengumuman-list" class="acc-list"></div>
         </div>

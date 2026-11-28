@@ -181,6 +181,8 @@ label { display: block; font-size: 12.5px; font-weight: 500; color: var(--ink-se
 .strength-bar.lvl-4 { background: #10B981; }
 .field-hint { font-size: 11.5px; color: var(--ink-muted); margin-top: 4px; }
 .auth-switch-foot { text-align: center; margin-top: 20px; font-size: 13px; color: var(--ink-muted); }
+.auth-flazz-footer { margin-top: 16px; display: flex; justify-content: center; }
+.auth-flazz-img { width: 175px; max-width: 62%; height: auto; border-radius: 14px; mix-blend-mode: multiply; display: block; }
 
 /* ==================== BUTTONS ==================== */
 .btn {
