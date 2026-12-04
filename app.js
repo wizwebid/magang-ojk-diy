@@ -279,8 +279,8 @@ function setFsMode(mode) {
 
 function getAttendanceTimingWarning(direction) {
   const nowHHMM = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
-  const maxIn = (state.kantor?.jam_masuk_maks || '08:00').slice(0, 5);
-  const minOut = (state.kantor?.jam_pulang_min || '17:00').slice(0, 5);
+  const maxIn = (state.kantor?.jam_masuk_batas || '08:00').slice(0, 5);
+  const minOut = (state.kantor?.jam_pulang_minimal || '16:30').slice(0, 5);
   if (direction === 'masuk' && nowHHMM > maxIn) {
     return { type: 'terlambat', label: `Lewat jam masuk (${maxIn} WIB) · Wajib isi alasan singkat keterlambatan` };
   }
@@ -2455,14 +2455,22 @@ function updateHeroShiftProgress() {
   const fill = $('hero-shift-fill');
   const pctEl = $('hero-shift-pct');
   if (!fill || !pctEl) return;
+  const startStr = (state.kantor?.jam_masuk_batas || '08:00').slice(0, 5);
+  const endStr = (state.kantor?.jam_pulang_minimal || '16:30').slice(0, 5);
+  if ($('hero-shift-start')) $('hero-shift-start').textContent = startStr;
+  if ($('hero-shift-end')) $('hero-shift-end').textContent = endStr;
+
+  const [sh, sm] = startStr.split(':').map(Number);
+  const [eh, em] = endStr.split(':').map(Number);
+  const startM = (sh || 8) * 60 + (sm || 0);
+  const endM = Math.max(startM + 30, (eh || 16) * 60 + (em || 30));
+
   const nowStr = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
   const [hh, mm] = nowStr.split(':').map(Number);
   const mins = (hh || 0) * 60 + (mm || 0);
-  const startM = 8 * 60;
-  const endM = 17 * 60;
   const pct = Math.max(0, Math.min(100, Math.round(((mins - startM) / (endM - startM)) * 100)));
   fill.style.width = `${pct}%`;
-  if (mins < startM) pctEl.textContent = 'Belum masuk jam kerja';
+  if (mins < startM) pctEl.textContent = `Jam kerja mulai ${startStr} WIB`;
   else if (mins >= endM) pctEl.textContent = 'Jam kerja selesai (100%)';
   else pctEl.textContent = `${pct}% jam kerja hari ini`;
 }
@@ -2587,15 +2595,27 @@ function renderProfilExtras() {
     $('idcard-period').textContent = sDate && eDate ? `${sDate.slice(5)} s.d. ${eDate.slice(5)}` : 'Periode aktif';
   }
 
-  // v8.6: Sinkronkan data ke ID Card Vertikal Resmi OJK DIY
+  // v8.7: Sinkronkan Header Profil Mobile-Native & ID Card Vertikal Resmi OJK DIY
   const p = state.profile || {};
   const roleLabel = p.role === 'admin' ? 'ADMIN' : p.role === 'mentor' ? 'MENTOR' : 'INTERN';
+  const emailVal = p.email || state.session?.user?.email || '-';
+  if ($('profil-role-pill')) $('profil-role-pill').textContent = `${roleLabel} · ${p.status_pendaftaran === 'Disetujui' || p.role === 'admin' ? 'Aktif' : 'Menunggu'}`;
+  if ($('profil-hero-name')) $('profil-hero-name').textContent = p.nama_lengkap || 'Peserta Magang';
+  if ($('profil-hero-sub')) $('profil-hero-sub').textContent = [p.instansi, p.unit_kerja ? `Unit ${p.unit_kerja}` : ''].filter(Boolean).join(' · ') || 'Kantor OJK DIY';
+  if ($('profil-hero-email')) $('profil-hero-email').textContent = emailVal;
+  if ($('profil-hero-avatar') && $('idcard-avatar')) {
+    $('profil-hero-avatar').innerHTML = $('idcard-avatar').innerHTML;
+  }
+
   if ($('idcard-status')) $('idcard-status').textContent = roleLabel;
   if ($('idcard-ribbon-top')) $('idcard-ribbon-top').textContent = p.unit_kerja ? `Internship · ${p.unit_kerja}` : 'Internship';
   if ($('idcard-id-no')) $('idcard-id-no').textContent = p.nim || p.id?.slice(0, 8).toUpperCase() || '-';
-  if ($('idcard-email')) $('idcard-email').textContent = p.email || state.session?.user?.email || '-';
+  if ($('idcard-email')) $('idcard-email').textContent = emailVal;
   if ($('idcard-phone')) $('idcard-phone').textContent = p.no_hp || '-';
   renderIdCardBarcode(p.nim || p.id || 'OJK-DIY-INTERN');
+  if ($('koreksi-jam-pulang') && state.kantor?.jam_pulang_minimal) {
+    $('koreksi-jam-pulang').value = state.kantor.jam_pulang_minimal.slice(0, 5);
+  }
 }
 
 function buildBarcodePattern(seedText) {

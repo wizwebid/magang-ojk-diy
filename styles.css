@@ -1804,3 +1804,62 @@ button.cal-day.st-izin {
   color: #0F1F38;
   letter-spacing: 0.01em;
 }
+
+/* ==================== v8.7: HEADER PROFIL MOBILE-NATIVE ==================== */
+.profil-hero-card {
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.profil-hero-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.profil-hero-avatar-wrap {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.profil-hero-avatar {
+  width: 62px;
+  height: 62px;
+  font-size: 20px;
+  border-width: 2px;
+}
+.profil-hero-cam {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #FFFFFF;
+  border: 2px solid var(--surface);
+  display: grid;
+  place-items: center;
+}
+.profil-hero-meta {
+  min-width: 0;
+  flex: 1;
+}
+.profil-hero-name {
+  font-size: 16.5px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.profil-hero-sub {
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.profil-hero-email {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
