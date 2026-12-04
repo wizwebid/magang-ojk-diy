@@ -28,7 +28,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="./styles.css?v=8.0" />
+  <link rel="stylesheet" href="./styles.css?v=8.5" />
 </head>
 <body>
   <!-- BRANDED SPLASH SCREEN (BERSIH TANPA TEKS PANJANG) -->
@@ -225,8 +225,9 @@
         </div>
       </div>
 
+      <div id="fs-reason-banner" class="fs-reason-banner hidden"></div>
       <input id="fs-lokasi-luar" type="text" class="fs-extra-input hidden" placeholder="Wajib isi lokasi & keperluan dinas luar..." />
-      <input id="fs-catatan" type="text" class="fs-extra-input" placeholder="Catatan singkat kehadiran (opsional)" />
+      <input id="fs-catatan" type="text" class="fs-extra-input" placeholder="Keterangan singkat kehadiran (opsional)" />
 
       <div id="swipe-track" class="swipe-track" role="button" tabindex="0" aria-label="Geser atau klik untuk mencatat presensi">
         <div id="swipe-fill" class="swipe-fill"></div>
@@ -269,6 +270,7 @@
           <button type="button" id="btn-open-notif" class="icon-btn" aria-label="Notifikasi">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
             <span id="notif-dot" class="notif-dot hidden"></span>
+            <span id="notif-badge-count" class="notif-count-badge hidden">0</span>
           </button>
           <button type="button" id="btn-logout" class="btn btn-ghost btn-sm">Keluar</button>
         </div>
@@ -642,32 +644,74 @@
 
       </section>
 
-      <!-- ==================== TAB 5: PROFIL, VIRTUAL ID CARD & KEAMANAN ==================== -->
+      <!-- ==================== TAB 5: PROFIL, VIRTUAL ID CARD & KEAMANAN (v8.5 MOBILE-NATIVE) ==================== -->
       <section id="tab-profil" class="tab-section hidden">
-        <h1 class="page-heading" style="margin-bottom:12px;">Profil, ID Magang, dan keamanan</h1>
+        <div class="section-row" style="margin-bottom:12px;">
+          <h1 class="page-heading">Profil peserta</h1>
+          <button type="button" id="btn-download-idcard" class="btn btn-secondary btn-sm btn-with-icon">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Simpan ID</span>
+          </button>
+        </div>
 
-        <!-- VIRTUAL INTERN ID CARD -->
-        <div class="id-card">
+        <!-- VIRTUAL INTERN ID CARD v8.5 -->
+        <div class="id-card id-card-v8">
           <div class="id-card-top">
-            <img src="./logo-ojk.png" alt="OJK" style="height:24px; filter:brightness(0) invert(1);" />
+            <img src="./logo-ojk.png" alt="OJK" style="height:22px; filter:brightness(0) invert(1);" />
             <span class="badge" style="background:rgba(255,255,255,0.18); color:#FFFFFF;" id="idcard-status">Aktif</span>
           </div>
           <div class="id-card-body">
-            <div class="avatar-ring" id="idcard-avatar" style="width:52px; height:52px; border-color:rgba(255,255,255,0.4);">OJ</div>
-            <div>
-              <div style="font-size:16px; font-weight:600;" id="idcard-name">-</div>
+            <label for="prof-avatar-input" class="idcard-avatar-trigger" title="Ketuk untuk ganti foto profil">
+              <div class="avatar-ring" id="idcard-avatar" style="width:56px; height:56px; border-color:rgba(255,255,255,0.45);">OJ</div>
+              <span class="idcard-cam-badge" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              </span>
+            </label>
+            <div style="min-width:0; flex:1;">
+              <div class="idcard-name-txt" id="idcard-name">-</div>
               <div class="id-card-meta" id="idcard-instansi">-</div>
               <div class="id-card-meta mono" id="idcard-meta">-</div>
             </div>
           </div>
+          <div class="id-card-foot">
+            <span class="mono" style="font-size:10.5px; opacity:0.8;">KANTOR OJK DIY · INTERNSHIP</span>
+            <span class="mono" style="font-size:10.5px; opacity:0.9;" id="idcard-period">-</span>
+          </div>
         </div>
 
-        <div class="home-desktop-grid">
-          <div class="card">
-            <h2 class="section-title" style="margin-bottom:12px;">Biodata lengkap</h2>
-            <form id="profil-form">
-              <div class="form-group"><label for="prof-avatar-input">Foto profil</label><input id="prof-avatar-input" type="file" accept="image/*" /></div>
-              <div class="form-group"><label for="prof-email">Email</label><input id="prof-email" type="email" disabled /></div>
+        <!-- RINGKASAN PERFORMA BULAN INI DI PROFIL -->
+        <div class="profil-perf-strip">
+          <div class="profil-perf-cell">
+            <span class="profil-perf-num" id="prof-perf-ontime">0%</span>
+            <span class="profil-perf-lbl">Tepat waktu</span>
+          </div>
+          <div class="profil-perf-cell">
+            <span class="profil-perf-num" id="prof-perf-hours">0j</span>
+            <span class="profil-perf-lbl">Jam kerja</span>
+          </div>
+          <div class="profil-perf-cell">
+            <span class="profil-perf-num" id="prof-perf-logs">0</span>
+            <span class="profil-perf-lbl">Logbook ACC</span>
+          </div>
+        </div>
+
+        <!-- GROUPED MOBILE SETTINGS (ALA iOS/FINTECH) -->
+        <form id="profil-form" class="settings-stack">
+          <input id="prof-avatar-input" type="file" accept="image/*" class="hidden" />
+
+          <details class="settings-group" open>
+            <summary class="settings-summary">
+              <span class="settings-summary-left">
+                <span class="settings-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+                <span>
+                  <span class="settings-title">Identitas dan kampus</span>
+                  <span class="settings-sub">Nama, NIM, kontak, dan asal instansi</span>
+                </span>
+              </span>
+              <svg class="settings-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+            </summary>
+            <div class="settings-body">
+              <div class="form-group"><label for="prof-email">Email terdaftar</label><input id="prof-email" type="email" disabled /></div>
               <div class="form-group"><label for="prof-nama">Nama lengkap</label><input id="prof-nama" type="text" required /></div>
               <div class="form-row-2">
                 <div class="form-group"><label for="prof-nim">NIM / NIS</label><input id="prof-nim" type="text" /></div>
@@ -677,6 +721,21 @@
                 <div class="form-group"><label for="prof-instansi">Universitas / Sekolah</label><input id="prof-instansi" type="text" /></div>
                 <div class="form-group"><label for="prof-jurusan">Jurusan</label><input id="prof-jurusan" type="text" /></div>
               </div>
+            </div>
+          </details>
+
+          <details class="settings-group">
+            <summary class="settings-summary">
+              <span class="settings-summary-left">
+                <span class="settings-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+                <span>
+                  <span class="settings-title">Penempatan dan periode magang</span>
+                  <span class="settings-sub">Unit kerja, pembimbing, dan tanggal magang</span>
+                </span>
+              </span>
+              <svg class="settings-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+            </summary>
+            <div class="settings-body">
               <div class="form-row-2">
                 <div class="form-group"><label for="prof-unit">Unit kerja</label><select id="prof-unit"></select></div>
                 <div class="form-group"><label for="prof-pembimbing">Pembimbing kampus</label><input id="prof-pembimbing" type="text" /></div>
@@ -686,14 +745,25 @@
                 <div class="form-group"><label for="prof-selesai">Selesai magang</label><input id="prof-selesai" type="date" /></div>
               </div>
               <div class="form-group"><label for="prof-bio">Ringkasan keahlian</label><textarea id="prof-bio"></textarea></div>
-              <button type="submit" id="btn-save-profil" class="btn btn-primary btn-full">Simpan profil</button>
-            </form>
-          </div>
+            </div>
+          </details>
 
-          <div>
-            <div class="card">
-              <h2 class="section-title" style="margin-bottom:4px;">Lampiran CV (opsional)</h2>
-              <p class="field-hint" style="margin-bottom:10px;">PDF atau Word (.doc/.docx), maks 5 MB, penyimpanan privat</p>
+          <button type="submit" id="btn-save-profil" class="btn btn-primary btn-full">Simpan perubahan profil</button>
+        </form>
+
+        <div class="settings-stack" style="margin-top:12px;">
+          <details class="settings-group">
+            <summary class="settings-summary">
+              <span class="settings-summary-left">
+                <span class="settings-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>
+                <span>
+                  <span class="settings-title">Lampiran CV</span>
+                  <span class="settings-sub">PDF atau Word, maks 5 MB, penyimpanan privat</span>
+                </span>
+              </span>
+              <svg class="settings-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+            </summary>
+            <div class="settings-body">
               <div id="cv-current-box" class="hidden" style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 12px; background:var(--surface-soft); border-radius:var(--r-sm); margin-bottom:10px;">
                 <span style="font-weight:500; font-size:12.5px; word-break:break-all;" id="cv-filename-label">-</span>
                 <div style="display:flex; gap:6px; flex-shrink:0;">
@@ -704,9 +774,20 @@
               <div class="form-group"><input id="prof-cv-input" type="file" accept=".pdf,.doc,.docx" /></div>
               <button type="button" id="btn-upload-cv" class="btn btn-secondary btn-sm">Unggah CV</button>
             </div>
+          </details>
 
-            <div class="card">
-              <h2 class="section-title" style="margin-bottom:8px;">Ganti password</h2>
+          <details class="settings-group">
+            <summary class="settings-summary">
+              <span class="settings-summary-left">
+                <span class="settings-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+                <span>
+                  <span class="settings-title">Keamanan akun</span>
+                  <span class="settings-sub">Ubah password masuk secara berkala</span>
+                </span>
+              </span>
+              <svg class="settings-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+            </summary>
+            <div class="settings-body">
               <form id="change-password-form" novalidate>
                 <div class="form-group">
                   <label for="old-password-input">Password lama</label>
@@ -724,15 +805,29 @@
                 <button type="submit" id="btn-change-pass" class="btn btn-primary btn-full">Perbarui password</button>
               </form>
             </div>
+          </details>
 
-            <div class="card" id="profil-install-card">
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
-                <div>
-                  <h2 class="section-title" style="margin-bottom:2px;">Pasang iTrack di HP</h2>
-                  <p class="field-hint" style="margin:0;">Akses lebih cepat dari layar utama tanpa browser</p>
-                </div>
-                <button type="button" id="btn-install-profil" class="btn btn-primary btn-sm">Pasang</button>
+          <div class="settings-group settings-static">
+            <div class="settings-row-item">
+              <div>
+                <div class="settings-title">Mode gelap</div>
+                <div class="settings-sub">Nyaman untuk mengisi logbook malam hari</div>
               </div>
+              <input type="checkbox" id="toggle-dark-mode" aria-label="Aktifkan mode gelap" />
+            </div>
+            <div class="settings-row-item">
+              <div>
+                <div class="settings-title">Notifikasi perangkat</div>
+                <div class="settings-sub" id="notif-perm-status">Terima peringatan tugas dan pengingat di HP</div>
+              </div>
+              <button type="button" id="btn-enable-notif-profil" class="btn btn-secondary btn-sm">Aktifkan</button>
+            </div>
+            <div class="settings-row-item" id="profil-install-card">
+              <div>
+                <div class="settings-title">Pasang iTrack di HP</div>
+                <div class="settings-sub">Akses instan dari layar utama tanpa browser</div>
+              </div>
+              <button type="button" id="btn-install-profil" class="btn btn-primary btn-sm">Pasang</button>
             </div>
           </div>
         </div>
@@ -1045,6 +1140,52 @@
     </div>
   </div>
 
+  <!-- MODAL BOTTOM SHEET PUSAT NOTIFIKASI (v8.5) -->
+  <div id="notif-modal" class="modal-backdrop sheet-backdrop hidden" role="dialog" aria-modal="true" aria-label="Pusat notifikasi">
+    <div class="modal-card sheet-card">
+      <div class="sheet-handle"></div>
+      <div class="section-row" style="margin-bottom:10px;">
+        <div>
+          <h2 class="section-title">Notifikasi</h2>
+          <div class="field-hint" style="margin:0;" id="notif-modal-sub">Tugas dan pengumuman terbaru</div>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-modal="notif-modal">Tutup</button>
+      </div>
+      <div class="notif-push-bar" id="notif-push-bar">
+        <span style="font-size:12px; color:var(--ink-secondary);">Aktifkan notifikasi perangkat agar tidak terlewat</span>
+        <button type="button" id="btn-enable-notif-modal" class="btn btn-primary btn-sm">Aktifkan</button>
+      </div>
+      <div id="notif-modal-list" class="notif-modal-list"></div>
+    </div>
+  </div>
+
+  <!-- MODAL KOREKSI LUPA ABSEN PULANG (v8.5) -->
+  <div id="koreksi-pulang-modal" class="modal-backdrop sheet-backdrop hidden" role="dialog" aria-modal="true" aria-label="Ajukan koreksi lupa absen pulang">
+    <div class="modal-card sheet-card">
+      <div class="sheet-handle"></div>
+      <div class="section-row" style="margin-bottom:10px;">
+        <div>
+          <h2 class="section-title">Koreksi lupa absen pulang</h2>
+          <div class="mono" style="font-size:12px; color:var(--ink-muted);" id="koreksi-tanggal-label">-</div>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-modal="koreksi-pulang-modal">Tutup</button>
+      </div>
+      <form id="koreksi-pulang-form">
+        <input type="hidden" id="koreksi-absen-id" />
+        <input type="hidden" id="koreksi-absen-date" />
+        <div class="form-group">
+          <label for="koreksi-jam-pulang">Jam pulang sebenarnya (WIB)</label>
+          <input id="koreksi-jam-pulang" type="time" value="17:00" required />
+        </div>
+        <div class="form-group">
+          <label for="koreksi-alasan">Alasan lupa absen pulang</label>
+          <input id="koreksi-alasan" type="text" placeholder="Contoh: Langsung pulang terburu-buru setelah rapat" required />
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Kirim pengajuan ke Admin</button>
+      </form>
+    </div>
+  </div>
+
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" defer></script>
@@ -1053,7 +1194,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" defer></script>
   <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
-  <script src="./export.js?v=8.0" defer></script>
-  <script src="./app.js?v=8.0" defer></script>
+  <script src="./export.js?v=8.5" defer></script>
+  <script src="./app.js?v=8.5" defer></script>
 </body>
 </html>

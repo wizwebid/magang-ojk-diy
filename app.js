@@ -277,6 +277,38 @@ function setFsMode(mode) {
   $('fs-wm-title').textContent = `OJK DIY · ${mode}`;
 }
 
+function getAttendanceTimingWarning(direction) {
+  const nowHHMM = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
+  const maxIn = (state.kantor?.jam_masuk_maks || '08:00').slice(0, 5);
+  const minOut = (state.kantor?.jam_pulang_min || '17:00').slice(0, 5);
+  if (direction === 'masuk' && nowHHMM > maxIn) {
+    return { type: 'terlambat', label: `Lewat jam masuk (${maxIn} WIB) · Wajib isi alasan singkat keterlambatan` };
+  }
+  if (direction === 'pulang' && nowHHMM < minOut) {
+    return { type: 'pulang_awal', label: `Sebelum jam pulang (${minOut} WIB) · Wajib isi alasan singkat pulang lebih awal` };
+  }
+  return null;
+}
+
+function updateFsReasonPrompt() {
+  const banner = $('fs-reason-banner');
+  const inp = $('fs-catatan');
+  if (!banner || !inp) return;
+  const warn = getAttendanceTimingWarning(state.nextAbsenAction);
+  if (warn) {
+    banner.textContent = warn.label;
+    banner.classList.remove('hidden');
+    inp.placeholder = warn.type === 'terlambat'
+      ? 'Wajib isi alasan singkat terlambat...'
+      : 'Wajib isi alasan singkat pulang lebih awal...';
+    inp.classList.add('fs-input-warn');
+  } else {
+    banner.classList.add('hidden');
+    inp.placeholder = 'Keterangan singkat kehadiran (opsional)';
+    inp.classList.remove('fs-input-warn');
+  }
+}
+
 function openFullScreenCamera(mode = 'WFO') {
   const isApproved = state.profile?.status_pendaftaran === 'Disetujui' || state.profile?.role === 'admin' || state.profile?.role === 'mentor';
   if (!isApproved) return showToast('Akun Anda masih menunggu persetujuan Admin', 'error');
@@ -285,6 +317,7 @@ function openFullScreenCamera(mode = 'WFO') {
   $('camera-fullscreen-overlay').classList.remove('hidden');
   $('fs-wm-user').textContent = `${state.profile?.nama_lengkap || '-'} · Unit ${state.profile?.unit_kerja || '-'}`;
   updateSmartAttendanceButtons();
+  updateFsReasonPrompt();
   startFsCamera();
   startLiveGPS();
   initOrUpdateMiniMap();
@@ -658,6 +691,16 @@ async function submitCameraAttendance(direction) {
 
   if (direction === 'masuk' && existing?.jam_masuk) return showToast('Anda sudah absen masuk hari ini', 'error');
   if (direction === 'pulang' && (!existing?.jam_masuk || existing?.jam_pulang)) return showToast('Absen pulang belum tersedia', 'error');
+
+  // JEDA ANTI-SALAH-PENCET 1 JAM (60 MENIT) SETELAH ABSEN MASUK
+  if (direction === 'pulang' && existing?.jam_masuk) {
+    const diffMins = Math.floor((Date.now() - new Date(existing.jam_masuk).getTime()) / 60000);
+    if (diffMins < 60) {
+      const sisa = Math.max(1, 60 - diffMins);
+      return showToast(`Absen pulang baru dapat dilakukan 1 jam setelah absen masuk (sisa ${sisa} menit)`, 'error');
+    }
+  }
+
   if (!state.coords) return showToast('GPS belum terkunci. Pastikan izin lokasi aktif', 'error');
   if (mode === 'WFO' && state.kantor.wajib_lock_gps && state.jarakMeter > Number(state.kantor.radius_meter)) {
     return showToast(`Jarak ${state.jarakMeter} m melebihi radius ${state.kantor.radius_meter} m. Pindah ke tab Luar kantor jika dinas luar`, 'error');
@@ -666,6 +709,28 @@ async function submitCameraAttendance(direction) {
   const lokasiLuar = $('fs-lokasi-luar').value.trim();
   if (mode === 'Luar Kantor' && !lokasiLuar) return showToast('Isi lokasi & keperluan dinas luar terlebih dahulu', 'error');
 
+  // WAJIB ALASAN SINGKAT BILA TERLAMBAT ATAU PULANG LEBIH AWAL
+  const timingWarn = getAttendanceTimingWarning(direction);
+  const rawCatatan = $('fs-catatan').value.trim();
+  if (timingWarn && !rawCatatan) {
+    return showToast(
+      timingWarn.type === 'terlambat'
+        ? 'Anda tercatat terlambat. Isi alasan singkat keterlambatan terlebih dahulu'
+        : 'Anda pulang lebih awal. Isi alasan singkat pulang lebih awal terlebih dahulu',
+      'error'
+    );
+  }
+
+  // PENGINGAT PINTAR SEBELUM PULANG BILA LOGBOOK HARI INI BELUM DIISI
+  if (direction === 'pulang' && !state.myLogbook.some((l) => l.tanggal === today)) {
+    const lanjutPulang = confirm('Logbook kegiatan hari ini belum diisi. Tetap lanjut mencatat absen pulang sekarang?');
+    if (!lanjutPulang) {
+      closeFullScreenCamera();
+      switchTab('logbook');
+      return;
+    }
+  }
+
   setBusy(true, direction === 'masuk' ? 'Mencatat Absen Masuk' : 'Mencatat Absen Pulang');
   try {
     const blob = await captureWatermarkedBlob();
@@ -673,6 +738,7 @@ async function submitCameraAttendance(direction) {
     const nowIso = new Date().toISOString();
 
     if (direction === 'masuk') {
+      const finalCatatan = timingWarn ? `[Terlambat] ${rawCatatan}` : rawCatatan;
       const { error } = await sb.from('absensi').upsert({
         user_id: state.session.user.id,
         tanggal: today,
@@ -683,18 +749,21 @@ async function submitCameraAttendance(direction) {
         lng_masuk: state.coords.longitude,
         jarak_masuk_meter: state.jarakMeter,
         foto_masuk_url: fotoPath,
-        catatan: $('fs-catatan').value.trim()
+        catatan: finalCatatan
       }, { onConflict: 'user_id,tanggal' });
       if (error) throw error;
       await logAudit('ABSEN_MASUK', `${mode} (${state.jarakMeter} m)`);
       showToast(mode === 'Luar Kantor' ? 'Absen masuk Luar kantor tercatat (menunggu approval)' : 'Absen masuk WFO berhasil', 'success');
     } else {
+      const pulangNote = timingWarn ? `[Pulang Awal] ${rawCatatan}` : rawCatatan;
+      const mergedCatatan = [existing.catatan, pulangNote].filter(Boolean).join(' · ');
       const { error } = await sb.from('absensi').update({
         jam_pulang: nowIso,
         lat_pulang: state.coords.latitude,
         lng_pulang: state.coords.longitude,
         jarak_pulang_meter: state.jarakMeter,
-        foto_pulang_url: fotoPath
+        foto_pulang_url: fotoPath,
+        catatan: mergedCatatan || existing.catatan || ''
       }).eq('id', existing.id);
       if (error) throw error;
       await logAudit('ABSEN_PULANG', `${mode} (${state.jarakMeter} m)`);
@@ -935,9 +1004,7 @@ document.querySelectorAll('[data-admin-tab]').forEach((btn) => {
 });
 
 $('btn-open-notif').addEventListener('click', () => {
-  switchTab('beranda');
-  $('pengumuman-list')?.scrollIntoView({ behavior: 'smooth' });
-  $('notif-dot').classList.add('hidden');
+  openNotifCenterModal();
 });
 
 // ==================== AUTH & PROFIL ====================
@@ -1401,12 +1468,18 @@ function renderHomeAndAbsensi() {
           ${a.lokasi_luar_kantor ? `<div class="acc-kv"><span>Lokasi dinas luar</span><span>${escapeHtml(a.lokasi_luar_kantor)}</span></div>` : ''}
           ${a.catatan ? `<div class="acc-kv"><span>Catatan</span><span>${escapeHtml(a.catatan)}</span></div>` : ''}
           <div class="acc-actions">
+            ${a.tanggal < today && a.jam_masuk && !a.jam_pulang && !(a.mode_absensi || '').toLowerCase().includes('izin') && !(a.mode_absensi || '').toLowerCase().includes('sakit')
+              ? `<button type="button" class="btn btn-primary btn-sm" data-action="koreksi-pulang" data-id="${escapeHtml(a.id)}" data-date="${escapeHtml(a.tanggal)}">Ajukan koreksi pulang</button>`
+              : ''}
             ${a.foto_masuk_url ? `<button type="button" class="btn btn-secondary btn-sm" data-action="preview-media" data-path="${escapeHtml(a.foto_masuk_url)}">Selfie masuk</button>` : ''}
             ${a.foto_pulang_url ? `<button type="button" class="btn btn-secondary btn-sm" data-action="preview-media" data-path="${escapeHtml(a.foto_pulang_url)}">Selfie pulang</button>` : ''}
             ${a.bukti_izin_path ? `<button type="button" class="btn btn-secondary btn-sm" data-action="preview-media" data-path="${escapeHtml(a.bukti_izin_path)}">Surat izin</button>` : ''}
           </div>`
       })).join('')
     : '<div class="state-box"><strong>Belum ada riwayat presensi</strong>Ketuk tombol Absen di tengah bawah untuk membuka kamera</div>';
+
+  renderProfilExtras();
+  updateNotifCounterAndPopup();
 }
 
 function renderMyLogbook() {
@@ -1515,6 +1588,13 @@ function renderAdminLiveBoard() {
         ${CHEVRON_SVG}
       </summary>
       <div class="live-board-list">${rowsHtml || '<div class="field-hint">Belum ada peserta aktif</div>'}</div>
+    </details>
+    <details class="live-board-details" style="margin-top:8px;">
+      <summary class="live-board-summary">
+        <span>Rekap kedisiplinan bulan ini (${pesertaAktif.length} peserta)</span>
+        ${CHEVRON_SVG}
+      </summary>
+      <div class="live-board-list">${buildAdminDisciplineHtml(pesertaAktif)}</div>
     </details>`;
 }
 
@@ -2449,6 +2529,310 @@ function initV8Interactions() {
 
   updateHeroShiftProgress();
   setInterval(updateHeroShiftProgress, 60000);
+  initV85Features();
+}
+
+// ==================== v8.5: NOTIF POPUP + COUNTER, PROFIL PERFORMA, ID CARD PNG, KOREKSI PULANG, DARK MODE, DISIPLIN ====================
+function buildAdminDisciplineHtml(pesertaAktif) {
+  const ym = todayWIB().slice(0, 7);
+  const rows = (pesertaAktif || []).map((p) => {
+    const abs = (state.allAbsensi || []).filter((a) => a.user_id === p.id && a.tanggal.startsWith(ym));
+    const ok = abs.filter((a) => a.status_masuk === 'Tepat Waktu').length;
+    const late = abs.filter((a) => a.status_masuk === 'Terlambat').length;
+    const izin = abs.filter((a) => (a.status_masuk || a.mode_absensi || '').toLowerCase().includes('izin') || (a.status_masuk || '').toLowerCase().includes('sakit')).length;
+    const totalHadir = ok + late;
+    const pct = totalHadir ? Math.round((ok / totalHadir) * 100) : 0;
+    return { p, ok, late, izin, totalHadir, pct };
+  }).sort((a, b) => b.pct - a.pct || b.ok - a.ok);
+
+  if (!rows.length) return '<div class="field-hint">Belum ada data kedisiplinan bulan ini</div>';
+  return rows.map((r) => `
+    <div class="live-board-row">
+      <div class="live-board-user">
+        <div class="live-board-name">${escapeHtml(r.p.nama_lengkap)}</div>
+        <div class="live-board-unit">Tepat ${r.ok} · Telat ${r.late} · Izin ${r.izin}</div>
+      </div>
+      <div class="live-board-status">
+        <span class="badge ${r.pct >= 80 ? 'badge-ok' : r.pct >= 50 ? 'badge-warn' : 'badge-neutral'}">${r.totalHadir ? `${r.pct}%` : '-'}</span>
+      </div>
+    </div>`).join('');
+}
+
+function renderProfilExtras() {
+  const today = todayWIB();
+  const ym = today.slice(0, 7);
+  const monthAbs = (state.myAbsensi || []).filter((a) => a.tanggal.startsWith(ym));
+  const ok = monthAbs.filter((a) => a.status_masuk === 'Tepat Waktu').length;
+  const late = monthAbs.filter((a) => a.status_masuk === 'Terlambat').length;
+  const totalHadir = ok + late;
+  const pct = totalHadir ? Math.round((ok / totalHadir) * 100) : 0;
+
+  let totalMins = 0;
+  monthAbs.forEach((a) => {
+    if (a.jam_masuk && a.jam_pulang) {
+      const diff = new Date(a.jam_pulang) - new Date(a.jam_masuk);
+      if (diff > 0) totalMins += Math.floor(diff / 60000);
+    }
+  });
+  const totalHours = Math.round(totalMins / 60);
+  const logAcc = (state.myLogbook || []).filter((l) => l.tanggal.startsWith(ym) && l.status_persetujuan === 'Disetujui').length;
+
+  if ($('prof-perf-ontime')) $('prof-perf-ontime').textContent = `${pct}%`;
+  if ($('prof-perf-hours')) $('prof-perf-hours').textContent = `${totalHours}j`;
+  if ($('prof-perf-logs')) $('prof-perf-logs').textContent = String(logAcc);
+
+  const sDate = state.profile?.tanggal_mulai || '';
+  const eDate = state.profile?.tanggal_selesai || '';
+  if ($('idcard-period')) {
+    $('idcard-period').textContent = sDate && eDate ? `${sDate.slice(5)} s.d. ${eDate.slice(5)}` : 'Periode aktif';
+  }
+}
+
+function updateNotifCounterAndPopup() {
+  const unreadTugas = (state.myTugas || []).filter((t) => !t.sudah_dibaca && t.penerima_id === state.session?.user?.id);
+  const recentAnn = (state.pengumuman || []).slice(0, 5);
+  const count = unreadTugas.length + recentAnn.length;
+
+  const badge = $('notif-badge-count');
+  const dot = $('notif-dot');
+  if (dot) dot.classList.add('hidden');
+  if (badge) {
+    badge.textContent = count > 99 ? '99+' : String(count);
+    badge.classList.toggle('hidden', count === 0);
+  }
+
+  // Kirim browser notification otomatis untuk tugas baru yang belum pernah di-notify di perangkat ini
+  if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && unreadTugas.length) {
+    const notifiedKey = 'itrack_notified_tugas';
+    let notifiedIds = [];
+    try { notifiedIds = JSON.parse(localStorage.getItem(notifiedKey) || '[]'); } catch { notifiedIds = []; }
+    const fresh = unreadTugas.filter((t) => !notifiedIds.includes(t.id));
+    if (fresh.length) {
+      const top = fresh[0];
+      sendDeviceNotification(`Tugas Baru: ${top.judul}`, `${top.pesan || 'Buka iTrack untuk detail tugas.'}`);
+      localStorage.setItem(notifiedKey, JSON.stringify([...notifiedIds, ...fresh.map((t) => t.id)].slice(-50)));
+    }
+  }
+}
+
+async function sendDeviceNotification(title, body) {
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (reg?.showNotification) {
+      await reg.showNotification(title, { body, icon: './logo-app.png', badge: './logo-app.png', tag: 'itrack-notif' });
+    } else {
+      new Notification(title, { body, icon: './logo-app.png' });
+    }
+  } catch { /* ignore */ }
+}
+
+async function requestBrowserNotifPermission() {
+  if (typeof Notification === 'undefined') {
+    return showToast('Perangkat atau browser ini belum mendukung notifikasi sistem', 'error');
+  }
+  const res = await Notification.requestPermission();
+  updateNotifPermissionUI();
+  if (res === 'granted') {
+    showToast('Notifikasi perangkat aktif', 'success');
+    sendDeviceNotification('Notifikasi iTrack Aktif', 'Anda akan menerima pengingat tugas dan presensi Kantor OJK DIY.');
+  } else {
+    showToast('Izin notifikasi ditolak. Anda bisa mengaktifkannya lewat pengaturan browser', 'error');
+  }
+}
+
+function updateNotifPermissionUI() {
+  const granted = typeof Notification !== 'undefined' && Notification.permission === 'granted';
+  const pushBar = $('notif-push-bar');
+  if (pushBar) pushBar.classList.toggle('hidden', granted);
+  const permTxt = $('notif-perm-status');
+  const permBtn = $('btn-enable-notif-profil');
+  if (permTxt) permTxt.textContent = granted ? 'Notifikasi perangkat sudah aktif' : 'Terima peringatan tugas dan pengingat di HP';
+  if (permBtn) {
+    permBtn.textContent = granted ? 'Aktif' : 'Aktifkan';
+    permBtn.disabled = granted;
+  }
+}
+
+function openNotifCenterModal() {
+  const listEl = $('notif-modal-list');
+  if (!listEl) return;
+  updateNotifPermissionUI();
+
+  const tugasItems = (state.myTugas || []).slice(0, 10).map((t) => {
+    const unread = !t.sudah_dibaca && t.penerima_id === state.session?.user?.id;
+    return `<div class="notif-item ${unread ? 'is-unread' : ''}">
+      <div class="notif-item-head">
+        <span class="notif-item-title">${escapeHtml(t.judul)}</span>
+        <span class="badge ${unread ? 'badge-brand' : 'badge-ok'}">${unread ? 'Baru' : 'Dibaca'}</span>
+      </div>
+      <div class="notif-item-body">${escapeHtml(t.pesan)}</div>
+      <div class="notif-item-foot">
+        <span class="mono">${escapeHtml(t.pengirim_nama || 'Mentor')}${t.tenggat ? ` · Tenggat ${escapeHtml(t.tenggat)}` : ''}</span>
+        ${unread ? `<button type="button" class="btn btn-primary btn-sm" style="min-height:28px; padding:2px 10px; font-size:11px;" data-action="mark-tugas-read" data-id="${escapeHtml(t.id)}">Tandai dibaca</button>` : ''}
+      </div>
+    </div>`;
+  });
+
+  const annItems = (state.pengumuman || []).slice(0, 8).map((p) => `
+    <div class="notif-item">
+      <div class="notif-item-head">
+        <span class="notif-item-title">${escapeHtml(p.judul)}</span>
+        <span class="badge badge-neutral">Pengumuman</span>
+      </div>
+      <div class="notif-item-body">${escapeHtml(p.isi)}</div>
+      <div class="notif-item-foot"><span class="mono">${fmtDateTimeWIB(p.created_at)}</span></div>
+    </div>`);
+
+  const all = [...tugasItems, ...annItems];
+  listEl.innerHTML = all.length ? all.join('') : '<div class="detail-empty">Belum ada notifikasi baru</div>';
+  $('notif-modal-sub').textContent = `${tugasItems.length} tugas · ${annItems.length} pengumuman`;
+  $('notif-modal').classList.remove('hidden');
+}
+
+function downloadVirtualIdCard() {
+  const p = state.profile || {};
+  const canvas = document.createElement('canvas');
+  canvas.width = 1080;
+  canvas.height = 640;
+  const ctx = canvas.getContext('2d');
+
+  // Background marun OJK + subtle pattern
+  const grad = ctx.createLinearGradient(0, 0, 1080, 640);
+  grad.addColorStop(0, '#8B1E1E');
+  grad.addColorStop(1, '#5C1111');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 1080, 640);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.06)';
+  for (let x = 24; x < 1080; x += 36) {
+    for (let y = 24; y < 640; y += 36) {
+      ctx.beginPath(); ctx.arc(x, y, 2, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  // Header strip
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '700 30px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('iTrack · Kantor OJK DIY', 56, 84);
+  ctx.font = '500 20px "Plus Jakarta Sans", sans-serif';
+  ctx.fillStyle = 'rgba(255,255,255,0.82)';
+  ctx.fillText('KARTU IDENTITAS PESERTA MAGANG', 56, 118);
+
+  // Status badge
+  ctx.fillStyle = 'rgba(255,255,255,0.18)';
+  ctx.fillRect(880, 52, 144, 44);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '600 20px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('AKTIF', 922, 81);
+
+  // Avatar circle
+  ctx.fillStyle = 'rgba(255,255,255,0.2)';
+  ctx.beginPath(); ctx.arc(136, 290, 76, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  const initials = (p.nama_lengkap || 'OJ').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '700 44px "Plus Jakarta Sans", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(initials, 136, 306);
+  ctx.textAlign = 'left';
+
+  // Identity text
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '700 40px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText((p.nama_lengkap || 'Peserta Magang').slice(0, 28), 248, 260);
+  ctx.font = '500 25px "Plus Jakarta Sans", sans-serif';
+  ctx.fillStyle = 'rgba(255,255,255,0.88)';
+  ctx.fillText(`${p.instansi || 'Instansi'} · ${p.jurusan || ''}`.slice(0, 42), 248, 304);
+  ctx.font = '500 22px "JetBrains Mono", monospace';
+  ctx.fillStyle = 'rgba(255,255,255,0.78)';
+  ctx.fillText(`Unit ${p.unit_kerja || '-'} · NIM ${p.nim || '-'}`, 248, 344);
+
+  // Footer
+  ctx.fillStyle = 'rgba(255,255,255,0.14)';
+  ctx.fillRect(0, 520, 1080, 120);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '600 20px "JetBrains Mono", monospace';
+  ctx.fillText(`PERIODE: ${p.tanggal_mulai || '-'} s.d. ${p.tanggal_selesai || '-'}`, 56, 588);
+  ctx.textAlign = 'right';
+  ctx.fillText('Learn. Grow. Lead.', 1024, 588);
+
+  const a = document.createElement('a');
+  a.download = `ID Card Magang OJK - ${p.nama_lengkap || 'Peserta'}.png`;
+  a.href = canvas.toDataURL('image/png');
+  a.click();
+  showToast('Virtual ID Card berhasil disimpan ke perangkat', 'success');
+}
+
+function initV85Features() {
+  // 1. Dark mode restore & toggle
+  const savedTheme = localStorage.getItem('itrack_theme') || 'light';
+  document.documentElement.dataset.theme = savedTheme;
+  const darkToggle = $('toggle-dark-mode');
+  if (darkToggle) {
+    darkToggle.checked = savedTheme === 'dark';
+    darkToggle.addEventListener('change', () => {
+      const next = darkToggle.checked ? 'dark' : 'light';
+      document.documentElement.dataset.theme = next;
+      localStorage.setItem('itrack_theme', next);
+    });
+  }
+
+  // 2. Notification permission buttons
+  updateNotifPermissionUI();
+  $('btn-enable-notif-modal')?.addEventListener('click', requestBrowserNotifPermission);
+  $('btn-enable-notif-profil')?.addEventListener('click', requestBrowserNotifPermission);
+
+  // 3. Download Virtual ID Card PNG
+  $('btn-download-idcard')?.addEventListener('click', downloadVirtualIdCard);
+
+  // 4. Auto-preview foto profil saat dipilih lewat avatar ID card
+  $('prof-avatar-input')?.addEventListener('change', (e) => {
+    const f = e.target.files?.[0];
+    if (f) showToast('Foto profil baru dipilih. Ketuk "Simpan perubahan profil" untuk menyimpan', 'success');
+  });
+
+  // 5. Delegation tombol Ajukan Koreksi Lupa Pulang
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-action="koreksi-pulang"]');
+    if (!btn) return;
+    $('koreksi-absen-id').value = btn.dataset.id;
+    $('koreksi-absen-date').value = btn.dataset.date;
+    $('koreksi-tanggal-label').textContent = `Tanggal ${btn.dataset.date}`;
+    $('koreksi-alasan').value = '';
+    $('koreksi-pulang-modal').classList.remove('hidden');
+  });
+
+  // 6. Submit koreksi lupa absen pulang
+  $('koreksi-pulang-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = $('koreksi-absen-id').value;
+    const tgl = $('koreksi-absen-date').value;
+    const jam = $('koreksi-jam-pulang').value;
+    const alasan = $('koreksi-alasan').value.trim();
+    if (!jam || !alasan) return showToast('Isi jam pulang dan alasan terlebih dahulu', 'error');
+    setBusy(true, 'Mengirim pengajuan koreksi pulang');
+    try {
+      const existing = state.myAbsensi.find((a) => a.id === id);
+      const mergedNote = [existing?.catatan, `[Koreksi Pulang] ${alasan}`].filter(Boolean).join(' · ');
+      const { error } = await sb.from('absensi').update({
+        jam_pulang: `${tgl}T${jam}:00+07:00`,
+        catatan: mergedNote,
+        status_approval: 'Menunggu'
+      }).eq('id', id);
+      if (error) throw error;
+      await logAudit('KOREKSI_ABSEN_PULANG', tgl, { jam, alasan });
+      $('koreksi-pulang-modal').classList.add('hidden');
+      showToast('Pengajuan koreksi jam pulang terkirim ke Admin', 'success');
+      await loadAllData();
+    } catch (err) {
+      showToast(err.message || 'Gagal mengirim koreksi pulang', 'error');
+    } finally {
+      setBusy(false);
+    }
+  });
 }
 
 initV8Interactions();

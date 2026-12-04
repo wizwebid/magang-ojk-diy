@@ -1357,3 +1357,294 @@ button.cal-day.st-izin {
     padding: 1px 6px;
   }
 }
+
+/* ==================== v8.5: NOTIF COUNTER & POPUP, PROFIL MOBILE-NATIVE, KAMERA ALASAN & DARK MODE ==================== */
+.icon-btn { position: relative; }
+.notif-count-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 99px;
+  background: #DC2626;
+  color: #FFFFFF;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 17px;
+  text-align: center;
+  border: 2px solid var(--surface);
+  font-variant-numeric: tabular-nums;
+}
+
+.notif-push-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-border);
+  margin-bottom: 12px;
+}
+.notif-modal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.notif-item {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+}
+.notif-item.is-unread {
+  background: var(--surface);
+  border-left: 3px solid var(--brand);
+}
+.notif-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.notif-item-title { font-size: 13px; font-weight: 600; color: var(--ink); }
+.notif-item-body { font-size: 12.5px; color: var(--ink-secondary); white-space: pre-line; line-height: 1.45; }
+.notif-item-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+/* Kamera Alasan Terlambat / Pulang Awal */
+.fs-reason-banner {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(254, 243, 199, 0.94);
+  color: #92400E;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid rgba(217, 119, 6, 0.45);
+}
+.fs-input-warn {
+  border-color: #F59E0B !important;
+  background: rgba(255, 251, 235, 0.95) !important;
+  color: #141413 !important;
+}
+
+/* Profil Peserta v8.5 Mobile-Native */
+.id-card-v8 {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(150deg, #8B1E1E 0%, #631313 100%);
+  border-radius: 18px;
+  padding: 16px;
+  margin-bottom: 12px;
+  box-shadow: 0 8px 22px rgba(99, 19, 19, 0.18);
+}
+.id-card-v8::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 16px 16px;
+  pointer-events: none;
+  opacity: 0.5;
+}
+.id-card-v8 > * { position: relative; z-index: 1; }
+.idcard-avatar-trigger {
+  position: relative;
+  display: inline-block;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.idcard-cam-badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+.idcard-name-txt {
+  font-size: 16px;
+  font-weight: 700;
+  color: #FFFFFF;
+  line-height: 1.25;
+  word-break: break-word;
+}
+.id-card-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+}
+
+.profil-perf-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.profil-perf-cell {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 8px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.profil-perf-num {
+  font-family: var(--font-mono);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.profil-perf-lbl { font-size: 11px; color: var(--ink-muted); }
+
+/* Grouped Mobile Settings (ala iOS/Fintech) */
+.settings-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.settings-group {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.settings-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 14px;
+  cursor: pointer;
+  user-select: none;
+}
+.settings-summary::-webkit-details-marker { display: none; }
+.settings-summary-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.settings-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--surface-soft);
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.settings-title {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.3;
+}
+.settings-sub {
+  display: block;
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  line-height: 1.3;
+  margin-top: 1px;
+}
+.settings-chev {
+  color: var(--ink-muted);
+  flex-shrink: 0;
+  transition: transform 0.18s var(--ease);
+}
+.settings-group[open] .settings-chev { transform: rotate(180deg); }
+.settings-body {
+  padding: 4px 14px 14px;
+  border-top: 1px solid var(--border);
+}
+.settings-static { padding: 4px 14px; }
+.settings-row-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.settings-row-item:last-child { border-bottom: none; }
+
+/* Dark Mode Opsional (:root[data-theme="dark"]) */
+:root[data-theme="dark"] {
+  --bg: #0F1115;
+  --surface: #171A21;
+  --surface-soft: #1F242E;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --ink: #F3F4F6;
+  --ink-secondary: #B4BAC6;
+  --ink-muted: #848C9C;
+  --brand-soft: rgba(131, 27, 27, 0.24);
+}
+:root[data-theme="dark"] .app-topbar,
+:root[data-theme="dark"] .bottom-nav {
+  background: rgba(23, 26, 33, 0.9);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+:root[data-theme="dark"] .card,
+:root[data-theme="dark"] .modal-card,
+:root[data-theme="dark"] .acc-card,
+:root[data-theme="dark"] .quick-tile,
+:root[data-theme="dark"] .summary-strip,
+:root[data-theme="dark"] .report-mob-card:not(.row-weekend):not(.row-izin) {
+  background: var(--surface);
+  border-color: var(--border);
+}
+:root[data-theme="dark"] .seg-control,
+:root[data-theme="dark"] .cal-nav-wrap,
+:root[data-theme="dark"] .detail-stat,
+:root[data-theme="dark"] .detail-empty,
+:root[data-theme="dark"] .report-kpi:not(.kpi-yellow):not(.kpi-red) {
+  background: var(--surface-soft);
+}
+:root[data-theme="dark"] .seg-btn.active {
+  background: var(--surface);
+  color: var(--ink);
+}
+:root[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+:root[data-theme="dark"] select,
+:root[data-theme="dark"] textarea {
+  background: var(--surface-soft);
+  color: var(--ink);
+  border-color: var(--border-strong);
+}
+:root[data-theme="dark"] .preview-report-table th {
+  background: var(--surface-soft);
+  color: var(--ink-secondary);
+}
+:root[data-theme="dark"] .preview-report-table tr.row-hadir td {
+  background: var(--surface);
+  color: var(--ink);
+}
