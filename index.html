@@ -26,9 +26,9 @@
   <link rel="apple-touch-icon" href="./logo-app.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="./styles.css?v=7.1" />
+  <link rel="stylesheet" href="./styles.css?v=8.0" />
 </head>
 <body>
   <!-- BRANDED SPLASH SCREEN (BERSIH TANPA TEKS PANJANG) -->
@@ -329,6 +329,11 @@
                 </div>
               </div>
 
+              <div class="hero-shift-progress" aria-hidden="true">
+                <div class="hero-shift-bar"><div class="hero-shift-fill" id="hero-shift-fill" style="width:0%;"></div></div>
+                <div class="hero-shift-meta"><span>08:00</span><span id="hero-shift-pct">Jam kerja berjalan</span><span>17:00</span></div>
+              </div>
+
               <button type="button" class="btn btn-white btn-full" id="hero-cta-btn" data-open-camera="WFO">Buka kamera presensi</button>
             </div>
 
@@ -389,7 +394,15 @@
                   <h2 class="section-title">Kalender kehadiran</h2>
                   <p class="field-hint" style="margin:2px 0 0;">Ketuk tanggal untuk melihat rincian presensi dan logbook</p>
                 </div>
-                <span class="mono" style="font-size:12px; color:var(--ink-muted);" id="cal-month-label">-</span>
+                <div class="cal-nav-wrap">
+                  <button type="button" class="cal-nav-btn" id="btn-cal-prev" aria-label="Bulan sebelumnya">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                  </button>
+                  <span class="mono cal-month-text" id="cal-month-label">-</span>
+                  <button type="button" class="cal-nav-btn" id="btn-cal-next" aria-label="Bulan berikutnya">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                  </button>
+                </div>
               </div>
               <div class="cal-grid" id="cal-grid"></div>
               <div class="cal-legend">
@@ -504,8 +517,14 @@
 
       <!-- ==================== TAB 4: UNDUH LAPORAN RESMI (LOGO OJK + ANTI-GEPENG) ==================== -->
       <section id="tab-laporan" class="tab-section hidden">
-        <h1 class="page-heading" style="margin-bottom:12px;">Unduh laporan resmi OJK</h1>
+        <h1 class="page-heading" style="margin-bottom:12px;">Laporan dan ekspor resmi</h1>
         <div class="card" style="margin-bottom:12px;">
+          <div class="seg-control" id="laporan-quick-range" role="tablist" aria-label="Rentang tanggal cepat">
+            <button type="button" class="seg-btn active" data-quick-range="month">Bulan ini</button>
+            <button type="button" class="seg-btn" data-quick-range="week">Minggu ini</button>
+            <button type="button" class="seg-btn" data-quick-range="7d">7 hari</button>
+            <button type="button" class="seg-btn" data-quick-range="prev-month">Bulan lalu</button>
+          </div>
           <div class="form-row-2">
             <div class="form-group"><label for="export-start">Dari tanggal</label><input id="export-start" type="date" /></div>
             <div class="form-group"><label for="export-end">Sampai tanggal</label><input id="export-end" type="date" /></div>
@@ -543,7 +562,7 @@
 
         <!-- PRATINJAU LAPORAN INTERAKTIF (DESKTOP TABLE + MOBILE NATIVE CARDS) -->
         <div class="card" style="margin-bottom:12px;">
-          <div class="section-row" style="margin-bottom:8px;">
+          <div class="section-row" style="margin-bottom:10px;">
             <div style="min-width:0;">
               <h2 class="section-title">Pratinjau laporan</h2>
               <div class="report-legend">
@@ -552,6 +571,12 @@
               </div>
             </div>
             <span class="mono" style="font-size:11.5px; color:var(--ink-muted); flex-shrink:0;" id="laporan-count">0 baris</span>
+          </div>
+          <div class="report-kpi-strip" id="laporan-kpi-strip">
+            <div class="report-kpi"><span class="report-kpi-num" id="rep-kpi-hadir">0</span><span class="report-kpi-lbl">Hadir</span></div>
+            <div class="report-kpi"><span class="report-kpi-num" id="rep-kpi-telat">0</span><span class="report-kpi-lbl">Terlambat</span></div>
+            <div class="report-kpi kpi-yellow"><span class="report-kpi-num" id="rep-kpi-izin">0</span><span class="report-kpi-lbl">Izin/Sakit</span></div>
+            <div class="report-kpi kpi-red"><span class="report-kpi-num" id="rep-kpi-wk">0</span><span class="report-kpi-lbl">Akhir Pekan</span></div>
           </div>
           <div class="report-table-wrap">
             <table class="preview-report-table" id="table-laporan-preview">
@@ -579,20 +604,38 @@
         <div class="grid-2" style="margin-bottom:12px;">
           <div class="card">
             <h2 class="section-title" style="margin-bottom:4px;">Daftar kehadiran (Absensi)</h2>
-            <p class="field-hint" style="margin-bottom:12px;">Kop Logo OJK resmi, penandatangan fleksibel, foto proporsional, &amp; QR verifikasi</p>
-            <div style="display:flex; flex-wrap:wrap; gap:8px;">
-              <button type="button" class="btn btn-primary btn-sm" id="btn-exp-absensi-pdf">PDF</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-exp-absensi-docx">Word</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-exp-absensi-xlsx">Excel</button>
+            <p class="field-hint" style="margin-bottom:12px;">Kop Logo OJK resmi, penandatangan fleksibel, warna akhir pekan dan izin, serta QR verifikasi</p>
+            <div class="export-btn-row">
+              <button type="button" class="btn btn-primary btn-sm btn-with-icon" id="btn-exp-absensi-pdf">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>
+                <span>PDF</span>
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm btn-with-icon" id="btn-exp-absensi-docx">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                <span>Word</span>
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm btn-with-icon" id="btn-exp-absensi-xlsx">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+                <span>Excel</span>
+              </button>
             </div>
           </div>
           <div class="card">
             <h2 class="section-title" style="margin-bottom:4px;">Laporan kerja (Logbook + Multi-Foto)</h2>
             <p class="field-hint" style="margin-bottom:12px;">Per akun lengkap galeri foto kegiatan proporsional anti-gepeng</p>
-            <div style="display:flex; flex-wrap:wrap; gap:8px;">
-              <button type="button" class="btn btn-primary btn-sm" id="btn-exp-logbook-pdf">PDF + Foto</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-exp-logbook-docx">Word + Foto</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-exp-logbook-xlsx">Excel</button>
+            <div class="export-btn-row">
+              <button type="button" class="btn btn-primary btn-sm btn-with-icon" id="btn-exp-logbook-pdf">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>
+                <span>PDF + Foto</span>
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm btn-with-icon" id="btn-exp-logbook-docx">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                <span>Word + Foto</span>
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm btn-with-icon" id="btn-exp-logbook-xlsx">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+                <span>Excel</span>
+              </button>
             </div>
           </div>
         </div>
@@ -750,7 +793,12 @@
         </div>
         <div id="admin-panel-izin" class="hidden">
           <div class="admin-date-bar">
-            <select id="admin-izin-date-mode" aria-label="Filter tanggal presensi">
+            <div class="seg-control" data-seg-for="admin-izin-date-mode" role="tablist">
+              <button type="button" class="seg-btn active" data-seg-val="today">Hari ini</button>
+              <button type="button" class="seg-btn" data-seg-val="range">Rentang</button>
+              <button type="button" class="seg-btn" data-seg-val="all">Semua</button>
+            </div>
+            <select id="admin-izin-date-mode" class="hidden" aria-label="Filter tanggal presensi">
               <option value="today" selected>Hari ini saja</option>
               <option value="range">Pilih rentang tanggal</option>
               <option value="all">Semua tanggal</option>
@@ -779,7 +827,12 @@
         </div>
         <div id="admin-panel-logbook" class="hidden">
           <div class="admin-date-bar">
-            <select id="admin-logbook-date-mode" aria-label="Filter tanggal logbook">
+            <div class="seg-control" data-seg-for="admin-logbook-date-mode" role="tablist">
+              <button type="button" class="seg-btn active" data-seg-val="today">Hari ini</button>
+              <button type="button" class="seg-btn" data-seg-val="range">Rentang</button>
+              <button type="button" class="seg-btn" data-seg-val="all">Semua</button>
+            </div>
+            <select id="admin-logbook-date-mode" class="hidden" aria-label="Filter tanggal logbook">
               <option value="today" selected>Hari ini saja</option>
               <option value="range">Pilih rentang tanggal</option>
               <option value="all">Semua tanggal</option>
@@ -1000,7 +1053,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" defer></script>
   <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
-  <script src="./export.js?v=7.1" defer></script>
-  <script src="./app.js?v=7.1" defer></script>
+  <script src="./export.js?v=8.0" defer></script>
+  <script src="./app.js?v=8.0" defer></script>
 </body>
 </html>

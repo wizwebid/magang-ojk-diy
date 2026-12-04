@@ -1,12 +1,12 @@
 :root {
-  --bg: #F6F7FB;
+  --bg: #F5F5F3;
   --surface: #FFFFFF;
-  --surface-soft: #F3F4F8;
-  --border: rgba(15, 23, 42, 0.08);
-  --border-strong: rgba(15, 23, 42, 0.15);
-  --ink: #0F172A;
-  --ink-secondary: #475569;
-  --ink-muted: #64748B;
+  --surface-soft: #F2F2EF;
+  --border: rgba(15, 23, 42, 0.075);
+  --border-strong: rgba(15, 23, 42, 0.14);
+  --ink: #141413;
+  --ink-secondary: #52524E;
+  --ink-muted: #767670;
   --brand: #831B1B;
   --brand-dark: #631313;
   --brand-soft: #FDF2F2;
@@ -20,13 +20,13 @@
   --err-ink: #991B1B;
   --r-sm: 10px;
   --r-md: 16px;
-  --r-lg: 22px;
-  --shadow-card: 0 2px 12px rgba(15, 23, 42, 0.045);
-  --shadow-float: 0 12px 30px rgba(15, 23, 42, 0.14);
-  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --r-lg: 20px;
+  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.02);
+  --shadow-float: 0 12px 28px rgba(15, 23, 42, 0.12);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --ios-spring: cubic-bezier(0.22, 1, 0.36, 1);
-  --font-sans: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -1110,4 +1110,250 @@ button.cal-day.st-izin {
   .admin-date-range { grid-template-columns: 1fr; }
   .bottom-nav-btn, .bottom-nav-fab { font-size: 10px; }
   .fab-circle { width: 48px; height: 48px; }
+}
+
+/* ==================== v8.0 FINTECH / MOBILE-NATIVE POLISH ==================== */
+@keyframes tabFadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.tab-section:not(.hidden) {
+  animation: tabFadeIn 0.18s var(--ease) both;
+}
+
+/* Frosted Glass Topbar & Bottom Nav */
+.app-topbar {
+  background: rgba(255, 255, 255, 0.88);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+}
+.bottom-nav {
+  background: rgba(255, 255, 255, 0.92);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.04);
+}
+.bottom-nav-btn {
+  position: relative;
+  transition: color 0.15s var(--ease), transform 0.12s var(--ease);
+}
+.bottom-nav-btn:active { transform: scale(0.94); }
+.bottom-nav-btn.active::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 24px;
+  height: 2.5px;
+  border-radius: 99px;
+  background: var(--brand);
+}
+
+/* Hero Card v8.0: subtle architectural pattern + live shift progress */
+.hero-card {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(155deg, #8B1E1E 0%, #6B1414 100%);
+  box-shadow: 0 8px 24px rgba(107, 20, 20, 0.18);
+}
+.hero-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 18px 18px;
+  pointer-events: none;
+  opacity: 0.55;
+}
+.hero-card > * { position: relative; z-index: 1; }
+.hero-shift-progress {
+  margin-bottom: 12px;
+}
+.hero-shift-bar {
+  width: 100%;
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+.hero-shift-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: #FFFFFF;
+  transition: width 0.35s var(--ease);
+}
+.hero-shift-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 5px;
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.78);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Segmented Control (1-Tap Filter iOS/Linear style) */
+.seg-control {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 3px;
+  padding: 3px;
+  border-radius: 11px;
+  background: #EFEFED;
+  border: 1px solid rgba(15, 23, 42, 0.05);
+  margin-bottom: 12px;
+}
+.seg-btn {
+  border: none;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 7px 6px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background-color 0.15s var(--ease), color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+}
+.seg-btn.active {
+  background: #FFFFFF;
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+/* Kalender Navigasi Bulan */
+.cal-nav-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #F5F5F3;
+  border: 1px solid rgba(15, 23, 42, 0.07);
+  border-radius: 10px;
+  padding: 2px 4px;
+  flex-shrink: 0;
+}
+.cal-nav-btn {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-secondary);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
+}
+.cal-nav-btn:hover { background: #FFFFFF; color: var(--ink); }
+.cal-nav-btn:active { transform: scale(0.92); }
+.cal-month-text {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink);
+  min-width: 68px;
+  text-align: center;
+}
+
+/* Report KPI Strip + Export Buttons with Icons */
+.report-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.report-kpi {
+  background: #F8F8F6;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  border-radius: 10px;
+  padding: 8px 6px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.report-kpi.kpi-yellow { background: #FFFBEB; border-color: #FDE68A; color: #92400E; }
+.report-kpi.kpi-red { background: #FEF2F2; border-color: #FECACA; color: #991B1B; }
+.report-kpi-num {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.report-kpi-lbl {
+  font-size: 10px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.report-kpi.kpi-yellow .report-kpi-lbl { color: #92400E; }
+.report-kpi.kpi-red .report-kpi-lbl { color: #991B1B; }
+
+.export-btn-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.btn-with-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+/* Panel Admin: Horizontal Scrollable Pill Tabs di Mobile (< 768px) */
+@media (max-width: 767px) {
+  .admin-menu-grid {
+    display: flex;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 8px;
+    padding: 2px 2px 6px;
+    margin-bottom: 12px;
+  }
+  .admin-menu-grid::-webkit-scrollbar { display: none; }
+  .admin-menu-btn {
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    padding: 8px 12px;
+    gap: 7px;
+    border-radius: 99px;
+    font-size: 12px;
+    white-space: nowrap;
+    background: #FFFFFF;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+  }
+  .admin-menu-btn.active {
+    background: var(--brand);
+    color: #FFFFFF;
+    border-color: var(--brand);
+  }
+  .admin-menu-btn.active .admin-icon-wrap {
+    background: rgba(255, 255, 255, 0.16);
+    color: #FFFFFF;
+  }
+  .admin-icon-wrap {
+    width: 24px;
+    height: 24px;
+    border-radius: 99px;
+  }
+  .admin-icon-wrap svg { width: 14px; height: 14px; }
+  .admin-badge-pill {
+    position: static;
+    margin-left: 2px;
+    font-size: 10px;
+    padding: 1px 6px;
+  }
 }

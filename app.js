@@ -1358,31 +1358,9 @@ function renderHomeAndAbsensi() {
   }
 
   const now = new Date();
-  const y = now.getFullYear(), m = now.getMonth();
-  $('cal-month-label').textContent = now.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
-  const firstDay = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
-  const map = {}; state.myAbsensi.forEach((a) => { map[a.tanggal] = a; });
-  const logDates = new Set(state.myLogbook.map((l) => l.tanggal));
-  let calHtml = ['Mg', 'Sn', 'Sl', 'Rb', 'Km', 'Jm', 'Sb'].map((d, idx) => `<div class="cal-head${idx === 0 || idx === 6 ? ' cal-head-wk' : ''}">${d}</div>`).join('');
-  for (let i = 0; i < firstDay; i++) calHtml += '<div class="cal-day empty"></div>';
-  for (let d = 1; d <= days; d++) {
-    const iso = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-    const dow = new Date(y, m, d).getDay();
-    const isWk = dow === 0 || dow === 6;
-    const rec = map[iso];
-    const st = rec?.status_masuk || rec?.mode_absensi || '';
-    const stLow = st.toLowerCase();
-    let cls = 'cal-day' + (iso === today ? ' today' : '') + (isWk ? ' is-weekend' : '');
-    if (st === 'Tepat Waktu') cls += ' st-ok';
-    else if (st === 'Terlambat') cls += ' st-late';
-    else if (stLow.includes('izin') || stLow.includes('sakit')) cls += ' st-izin';
-    const hasLog = logDates.has(iso);
-    calHtml += `<button type="button" class="${cls}" data-cal-date="${iso}" title="Lihat detail ${iso}"><span>${d}</span>${hasLog ? '<span class="cal-log-dot" aria-hidden="true"></span>' : ''}</button>`;
-  }
-  $('cal-grid').innerHTML = calHtml;
-  $('cal-grid').querySelectorAll('[data-cal-date]').forEach((btn) => {
-    btn.addEventListener('click', () => openDayDetailModal(btn.dataset.calDate, state.session?.user?.id));
-  });
+  if (state.calYear == null) { state.calYear = now.getFullYear(); state.calMonth = now.getMonth(); }
+  renderAttendanceCalendar();
+  updateHeroShiftProgress();
 
   $('tugas-list').innerHTML = state.myTugas.length
     ? state.myTugas.map((t) => {
@@ -2075,6 +2053,10 @@ function renderLaporanPreview() {
 
   $('laporan-count').textContent = `${rows.length} baris · ${logbook.length} logbook`;
   if (!rows.length) {
+    if ($('rep-kpi-hadir')) $('rep-kpi-hadir').textContent = '0';
+    if ($('rep-kpi-telat')) $('rep-kpi-telat').textContent = '0';
+    if ($('rep-kpi-izin')) $('rep-kpi-izin').textContent = '0';
+    if ($('rep-kpi-wk')) $('rep-kpi-wk').textContent = '0';
     tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:18px; color:var(--ink-muted);">Tidak ada data pada rentang tanggal dan filter ini</td></tr>';
     if (mobWrap) mobWrap.innerHTML = '<div class="state-box">Tidak ada data pada rentang tanggal dan filter ini</div>';
     return;
@@ -2096,6 +2078,11 @@ function renderLaporanPreview() {
     const durasi = calcDurasiJam(a.jam_masuk, a.jam_pulang);
     return { a, idx, p, dayName, isWk, isIz, rowCls, badgeCls, statusLabel, ket, durasi };
   });
+
+  if ($('rep-kpi-hadir')) $('rep-kpi-hadir').textContent = String(parsed.filter((x) => x.a.status_masuk === 'Tepat Waktu').length);
+  if ($('rep-kpi-telat')) $('rep-kpi-telat').textContent = String(parsed.filter((x) => x.a.status_masuk === 'Terlambat').length);
+  if ($('rep-kpi-izin')) $('rep-kpi-izin').textContent = String(parsed.filter((x) => x.isIz).length);
+  if ($('rep-kpi-wk')) $('rep-kpi-wk').textContent = String(parsed.filter((x) => x.isWk).length);
 
   tbody.innerHTML = parsed.map(({ a, idx, p, dayName, rowCls, badgeCls, statusLabel, ket, durasi }) => `
     <tr class="${rowCls}" data-detail-date="${escapeHtml(a.tanggal)}" data-detail-uid="${escapeHtml(a.user_id || '')}" style="cursor:pointer;">
@@ -2344,6 +2331,127 @@ function initAppScreenGuards() {
   });
 }
 
+// ==================== v8.0: KALENDER MULTI-BULAN, SHIFT PROGRESS & SEGMENTED CONTROL ====================
+function renderAttendanceCalendar() {
+  const grid = $('cal-grid');
+  if (!grid) return;
+  const today = todayWIB();
+  const now = new Date();
+  const y = state.calYear != null ? state.calYear : now.getFullYear();
+  const m = state.calMonth != null ? state.calMonth : now.getMonth();
+  const labelDate = new Date(y, m, 1);
+  if ($('cal-month-label')) {
+    $('cal-month-label').textContent = labelDate.toLocaleDateString('id-ID', { month: 'short', year: 'numeric' });
+  }
+  const firstDay = new Date(y, m, 1).getDay();
+  const days = new Date(y, m + 1, 0).getDate();
+  const map = {};
+  (state.myAbsensi || []).forEach((a) => { map[a.tanggal] = a; });
+  const logDates = new Set((state.myLogbook || []).map((l) => l.tanggal));
+
+  let calHtml = ['Mg', 'Sn', 'Sl', 'Rb', 'Km', 'Jm', 'Sb'].map((d, idx) => `<div class="cal-head${idx === 0 || idx === 6 ? ' cal-head-wk' : ''}">${d}</div>`).join('');
+  for (let i = 0; i < firstDay; i++) calHtml += '<div class="cal-day empty"></div>';
+  for (let d = 1; d <= days; d++) {
+    const iso = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const dow = new Date(y, m, d).getDay();
+    const isWk = dow === 0 || dow === 6;
+    const rec = map[iso];
+    const st = rec?.status_masuk || rec?.mode_absensi || '';
+    const stLow = st.toLowerCase();
+    let cls = 'cal-day' + (iso === today ? ' today' : '') + (isWk ? ' is-weekend' : '');
+    if (st === 'Tepat Waktu') cls += ' st-ok';
+    else if (st === 'Terlambat') cls += ' st-late';
+    else if (stLow.includes('izin') || stLow.includes('sakit')) cls += ' st-izin';
+    const hasLog = logDates.has(iso);
+    calHtml += `<button type="button" class="${cls}" data-cal-date="${iso}" title="Lihat detail ${iso}"><span>${d}</span>${hasLog ? '<span class="cal-log-dot" aria-hidden="true"></span>' : ''}</button>`;
+  }
+  grid.innerHTML = calHtml;
+  grid.querySelectorAll('[data-cal-date]').forEach((btn) => {
+    btn.addEventListener('click', () => openDayDetailModal(btn.dataset.calDate, state.session?.user?.id));
+  });
+}
+
+function updateHeroShiftProgress() {
+  const fill = $('hero-shift-fill');
+  const pctEl = $('hero-shift-pct');
+  if (!fill || !pctEl) return;
+  const nowStr = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
+  const [hh, mm] = nowStr.split(':').map(Number);
+  const mins = (hh || 0) * 60 + (mm || 0);
+  const startM = 8 * 60;
+  const endM = 17 * 60;
+  const pct = Math.max(0, Math.min(100, Math.round(((mins - startM) / (endM - startM)) * 100)));
+  fill.style.width = `${pct}%`;
+  if (mins < startM) pctEl.textContent = 'Belum masuk jam kerja';
+  else if (mins >= endM) pctEl.textContent = 'Jam kerja selesai (100%)';
+  else pctEl.textContent = `${pct}% jam kerja hari ini`;
+}
+
+function initV8Interactions() {
+  $('btn-cal-prev')?.addEventListener('click', () => {
+    const now = new Date();
+    if (state.calYear == null) { state.calYear = now.getFullYear(); state.calMonth = now.getMonth(); }
+    state.calMonth -= 1;
+    if (state.calMonth < 0) { state.calMonth = 11; state.calYear -= 1; }
+    renderAttendanceCalendar();
+  });
+
+  $('btn-cal-next')?.addEventListener('click', () => {
+    const now = new Date();
+    if (state.calYear == null) { state.calYear = now.getFullYear(); state.calMonth = now.getMonth(); }
+    state.calMonth += 1;
+    if (state.calMonth > 11) { state.calMonth = 0; state.calYear += 1; }
+    renderAttendanceCalendar();
+  });
+
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const toIso = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+
+  document.querySelectorAll('#laporan-quick-range [data-quick-range]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#laporan-quick-range .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      const mode = btn.dataset.quickRange;
+      const now = new Date();
+      let s, e;
+      if (mode === 'month') {
+        s = new Date(now.getFullYear(), now.getMonth(), 1);
+        e = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+      } else if (mode === 'prev-month') {
+        s = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        e = new Date(now.getFullYear(), now.getMonth(), 0);
+      } else if (mode === 'week') {
+        const dow = now.getDay() || 7;
+        s = new Date(now); s.setDate(now.getDate() - (dow - 1));
+        e = new Date(s); e.setDate(s.getDate() + 6);
+      } else {
+        e = new Date(now);
+        s = new Date(now); s.setDate(now.getDate() - 6);
+      }
+      if ($('export-start')) $('export-start').value = toIso(s);
+      if ($('export-end')) $('export-end').value = toIso(e);
+      renderLaporanPreview();
+    });
+  });
+
+  document.querySelectorAll('[data-seg-for]').forEach((group) => {
+    const targetId = group.dataset.segFor;
+    group.querySelectorAll('[data-seg-val]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        group.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        const sel = $(targetId);
+        if (sel) {
+          sel.value = btn.dataset.segVal;
+          sel.dispatchEvent(new Event('change'));
+        }
+      });
+    });
+  });
+
+  updateHeroShiftProgress();
+  setInterval(updateHeroShiftProgress, 60000);
+}
+
+initV8Interactions();
 initAppScreenGuards();
 initSwipeToAbsen();
 startClock();
