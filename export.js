@@ -101,7 +101,28 @@ window.OjkExport = (function () {
     return arr.slice(0, 4);
   }
 
-  function expandWorkdays(records, startDate, endDate, pesertaName) {
+  function isWeekendIso(isoDate) {
+    if (!isoDate) return false;
+    const d = new Date(isoDate + 'T00:00:00');
+    const day = d.getDay();
+    return day === 0 || day === 6;
+  }
+
+  function getDayNameID(isoDate) {
+    if (!isoDate) return '-';
+    const DAYS = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const d = new Date(isoDate + 'T00:00:00');
+    return DAYS[d.getDay()] || '-';
+  }
+
+  function isIzinRecord(r) {
+    if (!r) return false;
+    const m = (r.mode_absensi || '').toLowerCase();
+    const s = (r.status_masuk || '').toLowerCase();
+    return m.includes('izin') || m.includes('sakit') || s.includes('izin') || s.includes('sakit');
+  }
+
+  function expandAllDates(records, startDate, endDate, pesertaName, dayScope = 'all') {
     if (!startDate || !endDate) return records;
     const byDate = {};
     records.forEach((r) => { byDate[r.tanggal] = r; });
@@ -109,13 +130,31 @@ window.OjkExport = (function () {
     const cur = new Date(startDate + 'T00:00:00');
     const end = new Date(endDate + 'T00:00:00');
     let guard = 0;
-    while (cur <= end && guard < 120) {
+    while (cur <= end && guard < 180) {
       guard++;
       const dow = cur.getDay();
+      const isWk = dow === 0 || dow === 6;
       const iso = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`;
-      if (byDate[iso]) result.push(byDate[iso]);
-      else if (dow !== 0 && dow !== 6) {
-        result.push({ tanggal: iso, jam_masuk: null, jam_pulang: null, mode_absensi: '-', status_masuk: '-', profiles: { nama_lengkap: pesertaName } });
+      
+      let pass = true;
+      if (dayScope === 'workdays' && isWk) pass = false;
+      if (dayScope === 'weekend' && !isWk) pass = false;
+
+      if (pass) {
+        if (byDate[iso]) {
+          result.push(byDate[iso]);
+        } else {
+          result.push({
+            tanggal: iso,
+            jam_masuk: null,
+            jam_pulang: null,
+            mode_absensi: isWk ? 'Akhir Pekan' : '-',
+            status_masuk: isWk ? 'Libur Akhir Pekan' : 'Tanpa Data',
+            status_approval: '-',
+            profiles: { nama_lengkap: pesertaName },
+            is_empty_date: true
+          });
+        }
       }
       cur.setDate(cur.getDate() + 1);
     }
@@ -137,19 +176,44 @@ window.OjkExport = (function () {
     const isOjkStyle = isAbsensi && meta.absensiStyle === 'ojk';
     let headers = [], rows = [];
 
+    const effectiveRecords = (isAbsensi && meta.fillWorkdays && meta.singlePeserta)
+      ? expandAllDates(records, meta.startDate, meta.endDate, meta.pesertaLabel, meta.dayScope)
+      : records;
     if (isOjkStyle) {
-      const list = meta.fillWorkdays && meta.singlePeserta ? expandWorkdays(records, meta.startDate, meta.endDate, meta.pesertaLabel) : records;
-      headers = ['No', 'Tanggal', 'Bulan', 'Nama', 'Jam Datang', 'Jam Pulang', 'Tanda Tangan'];
-      rows = list.map((r, i) => {
+      headers = ['No', 'Tanggal', 'Hari', 'Bulan', 'Nama', 'Jam Datang', 'Jam Pulang', 'Status / Keterangan', 'Tanda Tangan'];
+      rows = effectiveRecords.map((r, i) => {
         const [, mm, dd] = (r.tanggal || '2026-01-01').split('-');
         const p = r.profiles || profileMap[r.user_id] || {};
-        return [i + 1, dd, MONTHS_ID[Number(mm) - 1] || mm, p.nama_lengkap || meta.pesertaLabel, fmtTimeWIB(r.jam_masuk), fmtTimeWIB(r.jam_pulang), ''];
+        const isWk = isWeekendIso(r.tanggal);
+        const isIz = isIzinRecord(r);
+        let note = r.status_masuk || '';
+        if (isWk && !r.jam_masuk) note = '[AKHIR PEKAN - SABTU/MINGGU]';
+        else if (isIz) note = `[${r.mode_absensi || 'IZIN'}] ${r.catatan || ''}`;
+
+        return [
+          i + 1, dd, getDayNameID(r.tanggal), MONTHS_ID[Number(mm) - 1] || mm,
+          p.nama_lengkap || meta.pesertaLabel,
+          fmtTimeWIB(r.jam_masuk), fmtTimeWIB(r.jam_pulang),
+          note, ''
+        ];
       });
     } else if (isAbsensi) {
-      headers = ['No', 'Tanggal', 'Nama', 'Unit', 'Mode', 'Jam Datang', 'Jarak', 'Jam Pulang', 'Status', 'Approval', 'Catatan'];
-      rows = records.map((r, i) => {
+      headers = ['No', 'Tanggal', 'Hari', 'Nama', 'Unit', 'Mode', 'Jam Datang', 'Jarak', 'Jam Pulang', 'Status', 'Approval', 'Catatan'];
+      rows = effectiveRecords.map((r, i) => {
         const p = r.profiles || profileMap[r.user_id] || {};
-        return [i + 1, r.tanggal, p.nama_lengkap || '-', p.unit_kerja || '-', r.mode_absensi || 'WFO', fmtTimeWIB(r.jam_masuk), r.jarak_masuk_meter != null ? `${r.jarak_masuk_meter} m` : '-', fmtTimeWIB(r.jam_pulang), r.status_masuk || '-', r.status_approval || '-', r.lokasi_luar_kantor ? `${r.lokasi_luar_kantor} (${r.catatan || '-'})` : (r.catatan || '-')];
+        const isWk = isWeekendIso(r.tanggal);
+        const isIz = isIzinRecord(r);
+        let statusText = r.status_masuk || '-';
+        if (isWk && !r.jam_masuk) statusText = 'AKHIR PEKAN';
+        else if (isIz) statusText = r.mode_absensi || 'IZIN';
+
+        return [
+          i + 1, r.tanggal, getDayNameID(r.tanggal), p.nama_lengkap || '-', p.unit_kerja || '-',
+          r.mode_absensi || '-', fmtTimeWIB(r.jam_masuk),
+          r.jarak_masuk_meter != null ? `${r.jarak_masuk_meter} m` : '-',
+          fmtTimeWIB(r.jam_pulang), statusText, r.status_approval || '-',
+          r.lokasi_luar_kantor ? `${r.lokasi_luar_kantor} (${r.catatan || '-'})` : (r.catatan || '-')
+        ];
       });
     } else {
       headers = ['No', 'Tanggal', 'Nama Peserta', 'Unit Kerja', 'Judul Kegiatan', 'Uraian Kegiatan', 'Jumlah Foto', 'Status Mentor', 'Catatan Mentor'];
@@ -245,32 +309,51 @@ window.OjkExport = (function () {
     const rowPhotoCounts = {};
     let head = [], body = [];
 
+    const effectiveRecords = (isAbsensi && meta.fillWorkdays && meta.singlePeserta)
+      ? expandAllDates(records, meta.startDate, meta.endDate, meta.pesertaLabel, meta.dayScope)
+      : records;
     if (isOjkStyle) {
-      const list = meta.fillWorkdays && meta.singlePeserta ? expandWorkdays(records, meta.startDate, meta.endDate, meta.pesertaLabel) : records;
-      head = [['No', 'Tanggal', 'Bulan', 'Nama', 'Jam Datang', 'Jam Pulang', 'Tanda Tangan']];
-      body = list.map((r, i) => {
+      head = [['No', 'Tanggal', 'Hari', 'Bulan', 'Nama', 'Jam Datang', 'Jam Pulang', 'Status / Catatan', 'Tanda Tangan']];
+      body = effectiveRecords.map((r, i) => {
         const [, mm, dd] = (r.tanggal || '2026-01-01').split('-');
         const p = r.profiles || profileMap[r.user_id] || {};
-        return [i + 1, dd, MONTHS_ID[Number(mm) - 1] || mm, p.nama_lengkap || meta.pesertaLabel, fmtTimeWIB(r.jam_masuk), fmtTimeWIB(r.jam_pulang), ''];
+        const isWk = isWeekendIso(r.tanggal);
+        const isIz = isIzinRecord(r);
+        let note = r.status_masuk || '';
+        if (isWk && !r.jam_masuk) note = 'Akhir Pekan';
+        else if (isIz) note = `${r.mode_absensi || 'Izin'}${r.catatan ? ': ' + r.catatan : ''}`;
+
+        return [
+          i + 1, dd, getDayNameID(r.tanggal), MONTHS_ID[Number(mm) - 1] || mm,
+          p.nama_lengkap || meta.pesertaLabel,
+          fmtTimeWIB(r.jam_masuk), fmtTimeWIB(r.jam_pulang),
+          note, ''
+        ];
       });
     } else if (isAbsensi) {
-      head = [['No', 'Tanggal', 'Nama & Mode', 'Datang / Pulang', 'Foto Datang', 'Foto Pulang', 'Status']];
-      for (let i = 0; i < records.length; i++) {
-        const r = records[i];
+      head = [['No', 'Tanggal', 'Hari', 'Nama & Mode', 'Datang / Pulang', 'Foto Datang', 'Foto Pulang', 'Status']];
+      for (let i = 0; i < effectiveRecords.length; i++) {
+        const r = effectiveRecords[i];
         const p = r.profiles || profileMap[r.user_id] || {};
+        const isWk = isWeekendIso(r.tanggal);
+        const isIz = isIzinRecord(r);
         if (r.foto_masuk_url && resolveUrl) {
           const info = await urlToImageInfo(await resolveUrl(r.foto_masuk_url));
-          if (info) { cellMultiImages[`${i}-4`] = [info]; rowPhotoCounts[i] = 1; }
+          if (info) { cellMultiImages[`${i}-5`] = [info]; rowPhotoCounts[i] = 1; }
         }
         if (r.foto_pulang_url && resolveUrl) {
           const info = await urlToImageInfo(await resolveUrl(r.foto_pulang_url));
-          if (info) { cellMultiImages[`${i}-5`] = [info]; rowPhotoCounts[i] = 1; }
+          if (info) { cellMultiImages[`${i}-6`] = [info]; rowPhotoCounts[i] = 1; }
         }
+        let statusDisplay = `${r.status_masuk || '-'}\n(${r.status_approval || 'Disetujui'})`;
+        if (isWk && !r.jam_masuk) statusDisplay = 'AKHIR PEKAN';
+        else if (isIz) statusDisplay = `${r.mode_absensi || 'IZIN'}\n(${r.status_approval || 'Disetujui'})`;
+
         body.push([
-          i + 1, fmtDateSlash(r.tanggal),
+          i + 1, fmtDateSlash(r.tanggal), getDayNameID(r.tanggal),
           `${p.nama_lengkap || '-'}\n(${r.mode_absensi || 'WFO'}${r.lokasi_luar_kantor ? ': ' + r.lokasi_luar_kantor : ''})`,
           `Masuk: ${fmtTimeWIB(r.jam_masuk)}\nPulang: ${fmtTimeWIB(r.jam_pulang)}\nJarak: ${r.jarak_masuk_meter ?? '-'} m`,
-          '', '', `${r.status_masuk || '-'}\n(${r.status_approval || 'Disetujui'})`
+          '', '', statusDisplay
         ]);
       }
     } else {
@@ -316,13 +399,28 @@ window.OjkExport = (function () {
         fontStyle: 'bold', halign: 'center', lineColor: isOjkStyle ? [0, 0, 0] : [131, 27, 27], lineWidth: 0.3
       },
       columnStyles: isOjkStyle
-        ? { 0: { halign: 'center', cellWidth: 10 }, 1: { halign: 'center', cellWidth: 16 }, 2: { halign: 'center', cellWidth: 25 }, 3: { cellWidth: 62 }, 4: { halign: 'center', cellWidth: 22 }, 5: { halign: 'center', cellWidth: 22 }, 6: { cellWidth: 35 } }
+        ? { 0: { halign: 'center', cellWidth: 8 }, 1: { halign: 'center', cellWidth: 14 }, 2: { halign: 'center', cellWidth: 16 }, 3: { halign: 'center', cellWidth: 20 }, 4: { cellWidth: 44 }, 5: { halign: 'center', cellWidth: 18 }, 6: { halign: 'center', cellWidth: 18 }, 7: { cellWidth: 30 }, 8: { cellWidth: 24 } }
         : isAbsensi
-          ? { 0: { cellWidth: 8, halign: 'center' }, 1: { cellWidth: 18, halign: 'center' }, 2: { cellWidth: 42 }, 3: { cellWidth: 34 }, 4: { cellWidth: 30 }, 5: { cellWidth: 30 }, 6: { cellWidth: 30, halign: 'center' } }
+          ? { 0: { cellWidth: 8, halign: 'center' }, 1: { cellWidth: 17, halign: 'center' }, 2: { cellWidth: 15, halign: 'center' }, 3: { cellWidth: 38 }, 4: { cellWidth: 32 }, 5: { cellWidth: 28 }, 6: { cellWidth: 28 }, 7: { cellWidth: 26, halign: 'center' } }
           : { 0: { cellWidth: 8, halign: 'center' }, 1: { cellWidth: 17, halign: 'center' }, 2: { cellWidth: 18, halign: 'center' }, 3: { cellWidth: 81 }, 4: { cellWidth: 50, halign: 'center' }, 5: { cellWidth: 18, halign: 'center' } },
       margin: { left: M, right: M, bottom: 22 },
       didParseCell: (data) => {
         if (data.section === 'body') {
+          // Highlight Baris Berdasarkan Status / Hari
+          const rowRec = (isAbsensi ? effectiveRecords[data.row.index] : null);
+          if (rowRec) {
+            const isWk = isWeekendIso(rowRec.tanggal);
+            const isIz = isIzinRecord(rowRec);
+            if (isWk) {
+              data.cell.styles.fillColor = [254, 226, 226]; // #FEE2E2 Merah lembut
+              data.cell.styles.textColor = [153, 27, 27];   // #991B1B Teks merah gelap
+              data.cell.styles.fontStyle = 'bold';
+            } else if (isIz) {
+              data.cell.styles.fillColor = [254, 243, 199]; // #FEF3C7 Kuning lembut
+              data.cell.styles.textColor = [146, 64, 14];   // #92400E Teks kuning kecokelatan
+            }
+          }
+
           if (isOjkStyle) {
             data.cell.styles.lineColor = [0, 0, 0];
             data.cell.styles.minCellHeight = 6.6;
@@ -416,11 +514,16 @@ window.OjkExport = (function () {
     const qrDataUrl = cfg.tampilkan_qr ? generateQrDataUrl(meta.verifyUrl) : null;
     const qrInfo = qrDataUrl ? await urlToImageInfo(qrDataUrl) : null;
 
-    const makeTextCell = (text, bold = false, align = AlignmentType.LEFT, isHead = false) =>
-      new TableCell({
-        shading: isHead && !isOjkStyle ? { fill: '831B1B' } : undefined,
-        children: [new Paragraph({ alignment: align, children: [new TextRun({ text: String(text ?? '-'), bold, size: 17, color: isHead && !isOjkStyle ? 'FFFFFF' : '0F172A', font: 'Arial' })] })]
+    const makeTextCell = (text, bold = false, align = AlignmentType.LEFT, isHead = false, fillHex = null, textHex = null) => {
+      let shadingObj = undefined;
+      if (isHead && !isOjkStyle) shadingObj = { fill: '831B1B' };
+      else if (fillHex) shadingObj = { fill: fillHex };
+      const colorVal = (isHead && !isOjkStyle) ? 'FFFFFF' : (textHex || '0F172A');
+      return new TableCell({
+        shading: shadingObj,
+        children: [new Paragraph({ alignment: align, children: [new TextRun({ text: String(text ?? '-'), bold, size: 17, color: colorVal, font: 'Arial' })] })]
       });
+    };
 
     const makeMultiImageCell = (infos, maxW = 86, maxH = 62) => {
       if (!infos || !infos.length) return makeTextCell('-', false, AlignmentType.CENTER);
@@ -438,40 +541,74 @@ window.OjkExport = (function () {
     let headers = [];
     const dataRows = [];
 
+    const effectiveRecords = (isAbsensi && meta.fillWorkdays && meta.singlePeserta)
+      ? expandAllDates(records, meta.startDate, meta.endDate, meta.pesertaLabel, meta.dayScope)
+      : records;
     if (isOjkStyle) {
-      const list = meta.fillWorkdays && meta.singlePeserta ? expandWorkdays(records, meta.startDate, meta.endDate, meta.pesertaLabel) : records;
-      headers = ['No', 'Tanggal', 'Bulan', 'Nama', 'Jam Datang', 'Jam Pulang', 'Tanda Tangan'];
-      list.forEach((r, i) => {
+      headers = ['No', 'Tanggal', 'Hari', 'Bulan', 'Nama', 'Jam Datang', 'Jam Pulang', 'Status / Keterangan', 'Tanda Tangan'];
+      effectiveRecords.forEach((r, i) => {
         const [, mm, dd] = (r.tanggal || '2026-01-01').split('-');
         const p = r.profiles || profileMap[r.user_id] || {};
+        const isWk = isWeekendIso(r.tanggal);
+        const isIz = isIzinRecord(r);
+        let fill = null, txtCol = null;
+        let note = r.status_masuk || '';
+        if (isWk) {
+          fill = 'FEE2E2'; txtCol = '991B1B';
+          if (!r.jam_masuk) note = 'Akhir Pekan';
+        } else if (isIz) {
+          fill = 'FEF3C7'; txtCol = '92400E';
+          note = `${r.mode_absensi || 'Izin'}${r.catatan ? ': ' + r.catatan : ''}`;
+        }
+
         dataRows.push(new TableRow({
           children: [
-            makeTextCell(i + 1, false, AlignmentType.CENTER), makeTextCell(dd, false, AlignmentType.CENTER),
-            makeTextCell(MONTHS_ID[Number(mm) - 1] || mm, false, AlignmentType.CENTER), makeTextCell(p.nama_lengkap || meta.pesertaLabel),
-            makeTextCell(fmtTimeWIB(r.jam_masuk), false, AlignmentType.CENTER), makeTextCell(fmtTimeWIB(r.jam_pulang), false, AlignmentType.CENTER),
-            makeTextCell('', false, AlignmentType.CENTER)
+            makeTextCell(i + 1, false, AlignmentType.CENTER, false, fill, txtCol),
+            makeTextCell(dd, false, AlignmentType.CENTER, false, fill, txtCol),
+            makeTextCell(getDayNameID(r.tanggal), false, AlignmentType.CENTER, false, fill, txtCol),
+            makeTextCell(MONTHS_ID[Number(mm) - 1] || mm, false, AlignmentType.CENTER, false, fill, txtCol),
+            makeTextCell(p.nama_lengkap || meta.pesertaLabel, false, AlignmentType.LEFT, false, fill, txtCol),
+            makeTextCell(fmtTimeWIB(r.jam_masuk), false, AlignmentType.CENTER, false, fill, txtCol),
+            makeTextCell(fmtTimeWIB(r.jam_pulang), false, AlignmentType.CENTER, false, fill, txtCol),
+            makeTextCell(note, false, AlignmentType.LEFT, false, fill, txtCol),
+            makeTextCell('', false, AlignmentType.CENTER, false, fill, txtCol)
           ]
         }));
       });
     } else if (isAbsensi) {
-      headers = ['No', 'Tanggal', 'Nama & Mode', 'Datang / Pulang', 'Foto Datang', 'Foto Pulang', 'Status'];
-      for (let i = 0; i < records.length; i++) {
-        const r = records[i];
+      headers = ['No', 'Tanggal', 'Hari', 'Nama & Mode', 'Datang / Pulang', 'Foto Datang', 'Foto Pulang', 'Status'];
+      for (let i = 0; i < effectiveRecords.length; i++) {
+        const r = effectiveRecords[i];
         const p = r.profiles || profileMap[r.user_id] || {};
+        const isWk = isWeekendIso(r.tanggal);
+        const isIz = isIzinRecord(r);
+        let fill = null, txtCol = null;
+        let statusDisplay = `${r.status_masuk || '-'}\n(${r.status_approval || 'Disetujui'})`;
+        if (isWk) {
+          fill = 'FEE2E2'; txtCol = '991B1B';
+          if (!r.jam_masuk) statusDisplay = 'AKHIR PEKAN';
+        } else if (isIz) {
+          fill = 'FEF3C7'; txtCol = '92400E';
+          statusDisplay = `${r.mode_absensi || 'IZIN'}\n(${r.status_approval || 'Disetujui'})`;
+        }
+
         const imgIn = r.foto_masuk_url && resolveUrl ? await urlToImageInfo(await resolveUrl(r.foto_masuk_url)) : null;
         const imgOut = r.foto_pulang_url && resolveUrl ? await urlToImageInfo(await resolveUrl(r.foto_pulang_url)) : null;
         dataRows.push(new TableRow({
           children: [
-            makeTextCell(i + 1, false, AlignmentType.CENTER), makeTextCell(fmtDateSlash(r.tanggal), false, AlignmentType.CENTER),
-            makeTextCell(`${p.nama_lengkap || '-'} (${r.mode_absensi || 'WFO'})`),
-            makeTextCell(`Masuk: ${fmtTimeWIB(r.jam_masuk)} | Pulang: ${fmtTimeWIB(r.jam_pulang)}`),
-            makeMultiImageCell(imgIn ? [imgIn] : [], 80, 58), makeMultiImageCell(imgOut ? [imgOut] : [], 80, 58),
-            makeTextCell(`${r.status_masuk || '-'} (${r.status_approval || 'Disetujui'})`)
+            makeTextCell(i + 1, false, AlignmentType.CENTER, false, fill, txtCol),
+            makeTextCell(fmtDateSlash(r.tanggal), false, AlignmentType.CENTER, false, fill, txtCol),
+            makeTextCell(getDayNameID(r.tanggal), false, AlignmentType.CENTER, false, fill, txtCol),
+            makeTextCell(`${p.nama_lengkap || '-'} (${r.mode_absensi || 'WFO'})`, false, AlignmentType.LEFT, false, fill, txtCol),
+            makeTextCell(`Masuk: ${fmtTimeWIB(r.jam_masuk)} | Pulang: ${fmtTimeWIB(r.jam_pulang)}`, false, AlignmentType.LEFT, false, fill, txtCol),
+            makeMultiImageCell(imgIn ? [imgIn] : [], 80, 58),
+            makeMultiImageCell(imgOut ? [imgOut] : [], 80, 58),
+            makeTextCell(statusDisplay, false, AlignmentType.CENTER, false, fill, txtCol)
           ]
         }));
       }
     } else {
-      headers = ['No', 'Tanggal', 'Unit', 'Judul & Uraian Kegiatan', 'Foto Kegiatan', 'Status'];
+      headers = ['No', 'Tanggal', 'Hari', 'Unit', 'Judul & Uraian Kegiatan', 'Foto Kegiatan', 'Status'];
       for (let i = 0; i < records.length; i++) {
         const r = records[i];
         const photos = getLogbookPhotos(r);
@@ -481,7 +618,9 @@ window.OjkExport = (function () {
         }
         dataRows.push(new TableRow({
           children: [
-            makeTextCell(i + 1, false, AlignmentType.CENTER), makeTextCell(fmtDateSlash(r.tanggal), false, AlignmentType.CENTER),
+            makeTextCell(i + 1, false, AlignmentType.CENTER),
+            makeTextCell(fmtDateSlash(r.tanggal), false, AlignmentType.CENTER),
+            makeTextCell(getDayNameID(r.tanggal), false, AlignmentType.CENTER),
             makeTextCell(r.unit_kerja || '-', false, AlignmentType.CENTER),
             makeTextCell(`${r.judul || '-'} — ${r.deskripsi || ''}`),
             makeMultiImageCell(loaded, 130, 88),
@@ -525,3 +664,4 @@ window.OjkExport = (function () {
 
   return { generateVerificationCode, exportExcel, exportPdf, exportWord };
 })();
+

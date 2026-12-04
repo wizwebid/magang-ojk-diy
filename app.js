@@ -713,6 +713,11 @@ async function submitCameraAttendance(direction) {
   }
 }
 
+$('absensi-jenis-izin')?.addEventListener('change', (e) => {
+  const wrap = $('wrap-jam-izin');
+  if (wrap) wrap.classList.toggle('hidden', e.target.value !== 'Izin Setengah Hari');
+});
+
 $('btn-submit-izin').addEventListener('click', async () => {
   const jenis = $('absensi-jenis-izin').value;
   const cat = $('absensi-catatan-izin').value.trim();
@@ -722,14 +727,24 @@ $('btn-submit-izin').addEventListener('click', async () => {
   setBusy(true, `Mengirim pengajuan ${jenis}`);
   try {
     const suratPath = await uploadPrivateMedia(sf, 'surat-izin', sf.name);
-    const { error } = await sb.from('absensi').upsert({
-      user_id: state.session.user.id, tanggal: todayWIB(), mode_absensi: jenis,
+    const today = todayWIB();
+    const payload = {
+      user_id: state.session.user.id, tanggal: today, mode_absensi: jenis,
       status_masuk: jenis, catatan: cat, bukti_izin_path: suratPath, status_approval: 'Menunggu'
-    }, { onConflict: 'user_id,tanggal' });
+    };
+    if (jenis === 'Izin Setengah Hari') {
+      const jm = $('absensi-jam-masuk-izin')?.value;
+      const jp = $('absensi-jam-pulang-izin')?.value;
+      if (jm) payload.jam_masuk = `${today}T${jm}:00+07:00`;
+      if (jp) payload.jam_pulang = `${today}T${jp}:00+07:00`;
+    }
+    const { error } = await sb.from('absensi').upsert(payload, { onConflict: 'user_id,tanggal' });
     if (error) throw error;
-    await logAudit('AJUKAN_IZIN', todayWIB(), { jenis });
+    await logAudit('AJUKAN_IZIN', today, { jenis });
     $('absensi-catatan-izin').value = '';
     $('absensi-surat-input').value = '';
+    if ($('absensi-jam-masuk-izin')) $('absensi-jam-masuk-izin').value = '';
+    if ($('absensi-jam-pulang-izin')) $('absensi-jam-pulang-izin').value = '';
     showToast(`Pengajuan ${jenis} terkirim ke Admin`, 'success');
     await loadAllData();
   } catch (err) {
@@ -1992,26 +2007,106 @@ function getFilteredExportData() {
     meta: {
       startDate: start, endDate: end, pesertaLabel, singlePeserta, dayScope,
       absensiStyle: $('export-absensi-style').value,
-      fillWorkdays: dayScope === 'workdays' && $('export-fill-workdays').checked
+      fillWorkdays: $('export-fill-workdays').checked
     }
   };
 }
 
+function calcDurasiJam(jamMasuk, jamPulang) {
+  if (!jamMasuk || !jamPulang) return '-';
+  const diffMs = new Date(jamPulang) - new Date(jamMasuk);
+  if (diffMs <= 0 || Number.isNaN(diffMs)) return '-';
+  const mins = Math.floor(diffMs / 60000);
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return `${h}j ${String(m).padStart(2, '0')}m`;
+}
+
 function renderLaporanPreview() {
   if (!state.session) return;
-  const { absensi, logbook, profileMap } = getFilteredExportData();
-  $('laporan-count').textContent = `${absensi.length} absensi · ${logbook.length} logbook`;
-  $('laporan-preview-list').innerHTML = absensi.length
-    ? absensi.slice(0, 25).map((a) => {
-        const p = a.profiles || profileMap[a.user_id] || {};
-        return makeAccCard({
-          title: `<span class="mono">${escapeHtml(a.tanggal)}</span> · ${escapeHtml(p.nama_lengkap || '-')}`,
-          sub: `${escapeHtml(a.mode_absensi || 'WFO')} · Masuk ${fmtTimeWIB(a.jam_masuk)} · Pulang ${fmtTimeWIB(a.jam_pulang)}`,
-          badgeText: a.status_masuk || '-', badgeType: badgeClass(a.status_masuk),
-          bodyHtml: `<div class="acc-kv"><span>Status approval</span><span>${escapeHtml(a.status_approval || 'Disetujui')}</span></div>`
+  const { absensi, logbook, profileMap, meta } = getFilteredExportData();
+  const tbody = $('laporan-preview-tbody');
+  if (!tbody) return;
+
+  let rows = absensi;
+  if (meta.fillWorkdays && meta.singlePeserta && meta.startDate && meta.endDate) {
+    const byDate = {};
+    absensi.forEach((r) => { byDate[r.tanggal] = r; });
+    rows = [];
+    const cur = new Date(meta.startDate + 'T00:00:00');
+    const end = new Date(meta.endDate + 'T00:00:00');
+    let guard = 0;
+    while (cur <= end && guard < 180) {
+      guard++;
+      const dow = cur.getDay();
+      const isWk = dow === 0 || dow === 6;
+      const iso = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`;
+      let pass = true;
+      if (meta.dayScope === 'workdays' && isWk) pass = false;
+      if (meta.dayScope === 'weekend' && !isWk) pass = false;
+      if (pass) {
+        rows.push(byDate[iso] || {
+          tanggal: iso, jam_masuk: null, jam_pulang: null,
+          mode_absensi: isWk ? 'Akhir Pekan' : '-',
+          status_masuk: isWk ? 'Libur Akhir Pekan' : 'Tanpa Data',
+          status_approval: '-', profiles: { nama_lengkap: meta.pesertaLabel }
         });
-      }).join('')
-    : '<div class="state-box">Tidak ada data absensi pada filter ini</div>';
+      }
+      cur.setDate(cur.getDate() + 1);
+    }
+  }
+
+  $('laporan-count').textContent = `${rows.length} baris · ${logbook.length} logbook`;
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:18px; color:var(--ink-muted);">Tidak ada data pada rentang tanggal & filter ini</td></tr>';
+    return;
+  }
+
+  const DAYS = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  tbody.innerHTML = rows.map((a, idx) => {
+    const p = a.profiles || profileMap[a.user_id] || {};
+    const d = new Date(a.tanggal + 'T00:00:00');
+    const dayName = DAYS[d.getDay()] || '-';
+    const isWk = d.getDay() === 0 || d.getDay() === 6;
+    const modeLow = (a.mode_absensi || '').toLowerCase();
+    const statLow = (a.status_masuk || '').toLowerCase();
+    const isIz = modeLow.includes('izin') || modeLow.includes('sakit') || statLow.includes('izin') || statLow.includes('sakit');
+
+    const rowCls = isWk ? 'row-weekend' : (isIz ? 'row-izin' : 'row-hadir');
+    const badgeCls = isWk ? 'badge badge-weekend' : (isIz ? 'badge badge-izin' : `badge ${badgeClass(a.status_masuk)}`);
+    const statusLabel = isWk && !a.jam_masuk ? 'Akhir Pekan' : (isIz ? (a.mode_absensi || 'Izin') : (a.status_masuk || '-'));
+    const ket = a.catatan || (isWk ? 'Sabtu / Minggu' : '-');
+
+    return `<tr class="${rowCls}" onclick="openDayDetailModal('${escapeHtml(a.tanggal)}', '${escapeHtml(a.user_id || '')}')" style="cursor:pointer;" title="Klik untuk lihat detail kegiatan hari ini">
+      <td style="text-align:center;">${idx + 1}</td>
+      <td class="mono">${escapeHtml(a.tanggal)}</td>
+      <td>${escapeHtml(dayName)}</td>
+      <td>${escapeHtml(p.nama_lengkap || meta.pesertaLabel)}</td>
+      <td class="mono">${fmtTimeWIB(a.jam_masuk)}</td>
+      <td class="mono">${fmtTimeWIB(a.jam_pulang)}</td>
+      <td class="mono">${calcDurasiJam(a.jam_masuk, a.jam_pulang)}</td>
+      <td><span class="${badgeCls}">${escapeHtml(statusLabel)}</span></td>
+      <td>${escapeHtml(ket)}</td>
+    </tr>`;
+  }).join('');
+}
+
+function openDayDetailModal(isoDate, userId) {
+  const uid = userId || state.session?.user?.id;
+  const isStaff = state.profile?.role === 'admin' || state.profile?.role === 'mentor';
+  const absList = isStaff ? state.allAbsensi : state.myAbsensi;
+  const logList = isStaff ? state.allLogbook : state.myLogbook;
+  const abs = absList.find((a) => a.tanggal === isoDate && (!uid || a.user_id === uid));
+  const logs = logList.filter((l) => l.tanggal === isoDate && (!uid || l.user_id === uid));
+
+  const absInfo = abs
+    ? `Status: <b>${escapeHtml(abs.status_masuk || abs.mode_absensi || '-')}</b> · Masuk: <b>${fmtTimeWIB(abs.jam_masuk)}</b> · Pulang: <b>${fmtTimeWIB(abs.jam_pulang)}</b> · Durasi: <b>${calcDurasiJam(abs.jam_masuk, abs.jam_pulang)}</b>`
+    : 'Belum ada catatan presensi pada tanggal ini.';
+  const logInfo = logs.length
+    ? logs.map((l, i) => `${i + 1}. <b>${escapeHtml(l.judul)}</b> (${escapeHtml(l.status_persetujuan || 'Menunggu')})<br><span style="color:var(--ink-muted); font-size:12px;">${escapeHtml(l.deskripsi || '')}</span>`).join('<hr style="margin:6px 0; border:none; border-top:1px solid var(--border);">')
+    : 'Belum ada catatan logbook pada tanggal ini.';
+
+  showToast(`📅 <b>Detail ${isoDate}</b><br><br>${absInfo}<br><br><b>Aktivitas / Logbook:</b><br>${logInfo}`, 'success');
 }
 
 $('btn-filter-laporan').addEventListener('click', renderLaporanPreview);

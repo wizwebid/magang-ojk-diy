@@ -420,11 +420,25 @@
             <h2 class="section-title" style="margin-bottom:10px;">Ajukan izin atau sakit</h2>
             <div class="form-group">
               <label for="absensi-jenis-izin">Jenis ketidakhadiran</label>
-              <select id="absensi-jenis-izin"><option value="Izin">Izin</option><option value="Sakit">Sakit</option></select>
+              <select id="absensi-jenis-izin">
+                <option value="Izin Seharian">Izin Seharian</option>
+                <option value="Izin Setengah Hari">Izin Setengah Hari / Beberapa Jam</option>
+                <option value="Sakit">Sakit</option>
+              </select>
+            </div>
+            <div class="form-row-2 hidden" id="wrap-jam-izin">
+              <div class="form-group">
+                <label for="absensi-jam-masuk-izin">Jam masuk (opsional / jika ada)</label>
+                <input id="absensi-jam-masuk-izin" type="time" />
+              </div>
+              <div class="form-group">
+                <label for="absensi-jam-pulang-izin">Jam pulang / izin mulai</label>
+                <input id="absensi-jam-pulang-izin" type="time" />
+              </div>
             </div>
             <div class="form-group">
               <label for="absensi-catatan-izin">Alasan izin atau sakit</label>
-              <input id="absensi-catatan-izin" type="text" placeholder="Contoh: Izin bimbingan kampus atau sakit demam" />
+              <input id="absensi-catatan-izin" type="text" placeholder="Contoh: Izin bimbingan skripsi pk 13:00 / sakit flu" />
             </div>
             <div class="form-group">
               <label for="absensi-surat-input">Lampiran surat izin / surat dokter (wajib, PDF atau gambar maks 5 MB)</label>
@@ -503,18 +517,52 @@
             </div>
           </div>
           <div class="form-group">
-            <label for="export-day-scope">Cakupan Hari Ekspor</label>
+            <label for="export-day-scope">Cakupan Hari & Tanggal Laporan</label>
             <select id="export-day-scope">
-              <option value="workdays">Hari Kerja Reguler (Senin–Jumat, tanpa Sabtu–Minggu)</option>
-              <option value="weekend">Khusus Lembur / Akhir Pekan (Sabtu–Minggu saja)</option>
-              <option value="all">Semua Hari (Senin–Minggu)</option>
+              <option value="all">Semua Hari (Senin–Minggu, Sabtu & Minggu Ditandai Merah)</option>
+              <option value="workdays">Hari Kerja Reguler Saja (Senin–Jumat)</option>
+              <option value="weekend">Khusus Akhir Pekan / Lembur (Sabtu–Minggu Saja)</option>
             </select>
           </div>
-          <div class="switch-row">
-            <span style="font-size:12.5px;">Sertakan seluruh hari kerja (Senin-Jumat) di versi OJK</span>
+          <div class="switch-row" style="margin-bottom:8px;">
+            <span style="font-size:12.5px;">Sertakan seluruh rentang tanggal (termasuk yang belum ada data)</span>
             <input type="checkbox" id="export-fill-workdays" checked />
           </div>
-          <button type="button" id="btn-filter-laporan" class="btn btn-secondary btn-sm">Terapkan filter</button>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px;">
+            <button type="button" id="btn-filter-laporan" class="btn btn-secondary btn-sm">Perbarui Pratinjau</button>
+            <span class="field-hint" style="margin:0;">💡 Tabel pratinjau interaktif di bawah akan otomatis terisi sebelum diunduh.</span>
+          </div>
+        </div>
+
+        <!-- PRATINJAU TABEL LAPORAN INTERAKTIF -->
+        <div class="card" style="margin-bottom:12px;">
+          <div class="section-row" style="margin-bottom:8px;">
+            <div>
+              <h2 class="section-title">Pratinjau Tabel Laporan</h2>
+              <p class="field-hint" style="margin:0;">Cek data sebelum diekspor: <span style="display:inline-block; width:12px; height:12px; background:#FEE2E2; border:1px solid #F87171; border-radius:2px; vertical-align:middle; margin-left:4px;"></span> <b style="color:#991B1B;">Merah = Sabtu & Minggu</b> &nbsp;|&nbsp; <span style="display:inline-block; width:12px; height:12px; background:#FEF3C7; border:1px solid #FBBF24; border-radius:2px; vertical-align:middle; margin-left:4px;"></span> <b style="color:#92400E;">Kuning = Izin / Sakit</b></p>
+            </div>
+            <span class="badge" id="laporan-count">0 baris</span>
+          </div>
+          <div style="overflow-x:auto; -webkit-overflow-scrolling:touch; max-height:420px; border:1px solid var(--border-color); border-radius:var(--radius-sm);">
+            <table class="preview-report-table" id="table-laporan-preview">
+              <thead>
+                <tr>
+                  <th style="width:40px;">No</th>
+                  <th style="width:90px;">Tanggal</th>
+                  <th style="width:80px;">Hari</th>
+                  <th style="width:140px;">Peserta</th>
+                  <th style="width:80px;">Jam Datang</th>
+                  <th style="width:80px;">Jam Pulang</th>
+                  <th style="width:75px;">Durasi</th>
+                  <th style="width:110px;">Status</th>
+                  <th>Keterangan</th>
+                </tr>
+              </thead>
+              <tbody id="laporan-preview-tbody">
+                <tr><td colspan="9" style="text-align:center; padding:16px; color:var(--ink-muted);">Memuat pratinjau data...</td></tr>
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <div class="grid-2" style="margin-bottom:12px;">
@@ -538,10 +586,6 @@
           </div>
         </div>
 
-        <div class="card">
-          <div class="section-row"><h2 class="section-title">Pratinjau data</h2><span class="mono" style="font-size:12px; color:var(--ink-muted);" id="laporan-count">0 baris</span></div>
-          <div id="laporan-preview-list" class="acc-list"></div>
-        </div>
       </section>
 
       <!-- ==================== TAB 5: PROFIL, VIRTUAL ID CARD & KEAMANAN ==================== -->
