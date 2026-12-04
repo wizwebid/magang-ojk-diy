@@ -1,10 +1,10 @@
-const CACHE_NAME = 'itrack-ojk-diy-v8-5-1';
+const CACHE_NAME = 'itrack-ojk-diy-v8-6';
 const APP_SHELL = [
   './',
   './index.html',
-  './styles.css?v=8.5',
-  './app.js?v=8.5.1',
-  './export.js?v=8.5.1',
+  './styles.css?v=8.6',
+  './app.js?v=8.6',
+  './export.js?v=8.6',
   './manifest.json',
   './logo-app.png',
   './logo-ojk.png',

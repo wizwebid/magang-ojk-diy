@@ -2586,6 +2586,43 @@ function renderProfilExtras() {
   if ($('idcard-period')) {
     $('idcard-period').textContent = sDate && eDate ? `${sDate.slice(5)} s.d. ${eDate.slice(5)}` : 'Periode aktif';
   }
+
+  // v8.6: Sinkronkan data ke ID Card Vertikal Resmi OJK DIY
+  const p = state.profile || {};
+  const roleLabel = p.role === 'admin' ? 'ADMIN' : p.role === 'mentor' ? 'MENTOR' : 'INTERN';
+  if ($('idcard-status')) $('idcard-status').textContent = roleLabel;
+  if ($('idcard-ribbon-top')) $('idcard-ribbon-top').textContent = p.unit_kerja ? `Internship · ${p.unit_kerja}` : 'Internship';
+  if ($('idcard-id-no')) $('idcard-id-no').textContent = p.nim || p.id?.slice(0, 8).toUpperCase() || '-';
+  if ($('idcard-email')) $('idcard-email').textContent = p.email || state.session?.user?.email || '-';
+  if ($('idcard-phone')) $('idcard-phone').textContent = p.no_hp || '-';
+  renderIdCardBarcode(p.nim || p.id || 'OJK-DIY-INTERN');
+}
+
+function buildBarcodePattern(seedText) {
+  const str = String(seedText || 'OJKDIY').trim();
+  const bars = [2, 1, 2, 1, 1, 2]; // start guard
+  for (let i = 0; i < Math.max(str.length, 12); i++) {
+    const code = str.charCodeAt(i % str.length) + i * 7;
+    bars.push((code % 3) + 1);
+    bars.push(((code >> 2) % 2) + 1);
+    bars.push(((code >> 3) % 3) + 1);
+    bars.push(1);
+  }
+  bars.push(2, 1, 1, 2, 2); // end guard
+  return bars;
+}
+
+function renderIdCardBarcode(seedText) {
+  const el = $('idcard-barcode');
+  if (!el) return;
+  const bars = buildBarcodePattern(seedText);
+  let x = 0;
+  const rects = [];
+  bars.forEach((w, idx) => {
+    if (idx % 2 === 0) rects.push(`<rect x="${x}" y="0" width="${w}" height="44" fill="#1E293B"/>`);
+    x += w;
+  });
+  el.innerHTML = `<svg viewBox="0 0 ${x} 44" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">${rects.join('')}</svg>`;
 }
 
 function updateNotifCounterAndPopup() {
@@ -2690,80 +2727,167 @@ function openNotifCenterModal() {
   $('notif-modal').classList.remove('hidden');
 }
 
-function downloadVirtualIdCard() {
+async function downloadVirtualIdCard() {
   const p = state.profile || {};
+  const W = 756, H = 1288;
   const canvas = document.createElement('canvas');
-  canvas.width = 1080;
-  canvas.height = 640;
+  canvas.width = W;
+  canvas.height = H;
   const ctx = canvas.getContext('2d');
 
-  // Background marun OJK + subtle pattern
-  const grad = ctx.createLinearGradient(0, 0, 1080, 640);
-  grad.addColorStop(0, '#8B1E1E');
-  grad.addColorStop(1, '#5C1111');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 1080, 640);
+  const roundRectPath = (x, y, w, h, r) => {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  };
 
-  ctx.fillStyle = 'rgba(255,255,255,0.06)';
-  for (let x = 24; x < 1080; x += 36) {
-    for (let y = 24; y < 640; y += 36) {
-      ctx.beginPath(); ctx.arc(x, y, 2, 0, Math.PI * 2); ctx.fill();
-    }
+  // Latar putih kartu berbingkai tipis
+  ctx.fillStyle = '#FFFFFF';
+  roundRectPath(4, 4, W - 8, H - 8, 42);
+  ctx.fill();
+  ctx.save();
+  roundRectPath(4, 4, W - 8, H - 8, 42);
+  ctx.clip();
+
+  // Header blok merah marun OJK (#7F1616)
+  ctx.fillStyle = '#7F1616';
+  ctx.fillRect(0, 0, W, 214);
+
+  // Logo OJK putih (kiri)
+  const loadImg = (src) => new Promise((resolve) => {
+    if (!src) return resolve(null);
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+
+  const logoImg = await loadImg('./logo-ojk.png');
+  if (logoImg) {
+    const tmp = document.createElement('canvas');
+    tmp.width = logoImg.naturalWidth || 300;
+    tmp.height = logoImg.naturalHeight || 100;
+    const tctx = tmp.getContext('2d');
+    tctx.filter = 'brightness(0) invert(1)';
+    tctx.drawImage(logoImg, 0, 0);
+    const lh = 94;
+    const lw = Math.round((tmp.width / tmp.height) * lh);
+    ctx.drawImage(tmp, 52, 60, lw, lh);
+  } else {
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 44px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('OJK', 56, 126);
   }
 
-  // Header strip
+  // Role teks (kanan)
+  const roleLabel = p.role === 'admin' ? 'ADMIN' : p.role === 'mentor' ? 'MENTOR' : 'INTERN';
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '700 30px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('iTrack · Kantor OJK DIY', 56, 84);
-  ctx.font = '500 20px "Plus Jakarta Sans", sans-serif';
-  ctx.fillStyle = 'rgba(255,255,255,0.82)';
-  ctx.fillText('KARTU IDENTITAS PESERTA MAGANG', 56, 118);
-
-  // Status badge
-  ctx.fillStyle = 'rgba(255,255,255,0.18)';
-  ctx.fillRect(880, 52, 144, 44);
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = '600 20px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('AKTIF', 922, 81);
-
-  // Avatar circle
-  ctx.fillStyle = 'rgba(255,255,255,0.2)';
-  ctx.beginPath(); ctx.arc(136, 290, 76, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.55)';
-  ctx.lineWidth = 4;
-  ctx.stroke();
-  const initials = (p.nama_lengkap || 'OJ').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = '700 44px "Plus Jakarta Sans", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(initials, 136, 306);
+  ctx.font = '800 52px "Plus Jakarta Sans", sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText(roleLabel, W - 54, 128);
   ctx.textAlign = 'left';
 
-  // Identity text
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = '700 40px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText((p.nama_lengkap || 'Peserta Magang').slice(0, 28), 248, 260);
-  ctx.font = '500 25px "Plus Jakarta Sans", sans-serif';
-  ctx.fillStyle = 'rgba(255,255,255,0.88)';
-  ctx.fillText(`${p.instansi || 'Instansi'} · ${p.jurusan || ''}`.slice(0, 42), 248, 304);
-  ctx.font = '500 22px "JetBrains Mono", monospace';
-  ctx.fillStyle = 'rgba(255,255,255,0.78)';
-  ctx.fillText(`Unit ${p.unit_kerja || '-'} · NIM ${p.nim || '-'}`, 248, 344);
+  // Foto profil portrait 3:4 berbingkai merah marun
+  const px = (W - 336) / 2, py = 276, pw = 336, ph = 420;
+  ctx.fillStyle = '#E2E8F0';
+  roundRectPath(px, py, pw, ph, 32);
+  ctx.fill();
 
-  // Footer
-  ctx.fillStyle = 'rgba(255,255,255,0.14)';
-  ctx.fillRect(0, 520, 1080, 120);
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = '600 20px "JetBrains Mono", monospace';
-  ctx.fillText(`PERIODE: ${p.tanggal_mulai || '-'} s.d. ${p.tanggal_selesai || '-'}`, 56, 588);
-  ctx.textAlign = 'right';
-  ctx.fillText('Learn. Grow. Lead.', 1024, 588);
+  const avatarImgEl = $('idcard-avatar')?.querySelector('img');
+  const avatarImg = avatarImgEl?.src ? await loadImg(avatarImgEl.src) : null;
+  if (avatarImg) {
+    ctx.save();
+    roundRectPath(px, py, pw, ph, 32);
+    ctx.clip();
+    const scale = Math.max(pw / avatarImg.naturalWidth, ph / avatarImg.naturalHeight);
+    const dw = avatarImg.naturalWidth * scale;
+    const dh = avatarImg.naturalHeight * scale;
+    ctx.drawImage(avatarImg, px + (pw - dw) / 2, py + (ph - dh) / 2, dw, dh);
+    ctx.restore();
+  } else {
+    const initials = (p.nama_lengkap || 'OJ').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+    ctx.fillStyle = '#475569';
+    ctx.font = '800 96px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(initials, W / 2, py + ph / 2 + 34);
+  }
+  ctx.strokeStyle = '#7F1616';
+  ctx.lineWidth = 9;
+  roundRectPath(px, py, pw, ph, 32);
+  ctx.stroke();
+
+  // Nama peserta besar navy
+  ctx.fillStyle = '#0F1F38';
+  ctx.font = '800 50px "Plus Jakarta Sans", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText((p.nama_lengkap || 'Nama Peserta').slice(0, 26), W / 2, 774);
+
+  // 2 Pita kuning khas OJK DIY
+  const topRibbon = p.unit_kerja ? `Internship · ${p.unit_kerja}` : 'Internship';
+  const botRibbon = 'OJK Daerah Istimewa Yogyakarta';
+  ctx.font = '700 26px "Plus Jakarta Sans", sans-serif';
+  const tw1 = ctx.measureText(topRibbon).width + 44;
+  const tw2 = ctx.measureText(botRibbon).width + 48;
+  ctx.fillStyle = '#F4D03F';
+  ctx.fillRect((W - tw1) / 2, 796, tw1, 42);
+  ctx.fillRect((W - tw2) / 2, 838, tw2, 44);
+  ctx.fillStyle = '#0F1F38';
+  ctx.fillText(topRibbon, W / 2, 826);
+  ctx.fillText(botRibbon, W / 2, 868);
+
+  // Blok info ID No / Email / Phone
+  ctx.textAlign = 'left';
+  const infoRows = [
+    ['ID No', p.nim || p.id?.slice(0, 8).toUpperCase() || '-'],
+    ['Email', p.email || state.session?.user?.email || '-'],
+    ['Phone', p.no_hp || '-']
+  ];
+  let iy = 946;
+  infoRows.forEach(([k, v]) => {
+    ctx.fillStyle = '#0F1F38';
+    ctx.font = '700 30px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(k, 64, iy);
+    ctx.fillText(':', 200, iy);
+    ctx.font = '500 28px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(String(v).slice(0, 30), 228, iy);
+    iy += 48;
+  });
+
+  // Barcode vertikal
+  const bars = buildBarcodePattern(p.nim || p.id || 'OJK-DIY-INTERN');
+  const totalUnits = bars.reduce((s, n) => s + n, 0);
+  const bcW = 420, bcH = 96;
+  const bcX = (W - bcW) / 2, bcY = 1094;
+  const unitW = bcW / totalUnits;
+  let cx = bcX;
+  ctx.fillStyle = '#1E293B';
+  bars.forEach((w, idx) => {
+    if (idx % 2 === 0) ctx.fillRect(cx, bcY, w * unitW, bcH);
+    cx += w * unitW;
+  });
+
+  // Alamat footer
+  ctx.fillStyle = '#0F1F38';
+  ctx.font = '500 28px "Plus Jakarta Sans", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Jl. Jendral Sudirman No. 22', W / 2, 1246);
+
+  ctx.restore();
+  ctx.strokeStyle = '#1E293B';
+  ctx.lineWidth = 6;
+  roundRectPath(4, 4, W - 8, H - 8, 42);
+  ctx.stroke();
 
   const a = document.createElement('a');
   a.download = `ID Card Magang OJK - ${p.nama_lengkap || 'Peserta'}.png`;
   a.href = canvas.toDataURL('image/png');
   a.click();
-  showToast('Virtual ID Card berhasil disimpan ke perangkat', 'success');
+  showToast('ID Card Magang OJK DIY berhasil disimpan', 'success');
 }
 
 function initV85Features() {

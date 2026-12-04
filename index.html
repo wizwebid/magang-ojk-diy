@@ -28,7 +28,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="./styles.css?v=8.5" />
+  <link rel="stylesheet" href="./styles.css?v=8.6" />
 </head>
 <body>
   <!-- BRANDED SPLASH SCREEN (BERSIH TANPA TEKS PANJANG) -->
@@ -654,28 +654,43 @@
           </button>
         </div>
 
-        <!-- VIRTUAL INTERN ID CARD v8.5 -->
-        <div class="id-card id-card-v8">
-          <div class="id-card-top">
-            <img src="./logo-ojk.png" alt="OJK" style="height:22px; filter:brightness(0) invert(1);" />
-            <span class="badge" style="background:rgba(255,255,255,0.18); color:#FFFFFF;" id="idcard-status">Aktif</span>
-          </div>
-          <div class="id-card-body">
-            <label for="prof-avatar-input" class="idcard-avatar-trigger" title="Ketuk untuk ganti foto profil">
-              <div class="avatar-ring" id="idcard-avatar" style="width:56px; height:56px; border-color:rgba(255,255,255,0.45);">OJ</div>
-              <span class="idcard-cam-badge" aria-hidden="true">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-              </span>
-            </label>
-            <div style="min-width:0; flex:1;">
-              <div class="idcard-name-txt" id="idcard-name">-</div>
-              <div class="id-card-meta" id="idcard-instansi">-</div>
-              <div class="id-card-meta mono" id="idcard-meta">-</div>
+        <!-- VIRTUAL INTERN ID CARD v8.6 (DESAIN RESMI OJK DIY — VERTIKAL PORTRAIT) -->
+        <div class="ojk-idcard-wrap">
+          <div class="ojk-idcard" id="ojk-idcard-preview">
+            <div class="ojk-idcard-header">
+              <img src="./logo-ojk.png" alt="OJK" class="ojk-idcard-logo" />
+              <span class="ojk-idcard-role" id="idcard-status">INTERN</span>
             </div>
-          </div>
-          <div class="id-card-foot">
-            <span class="mono" style="font-size:10.5px; opacity:0.8;">KANTOR OJK DIY · INTERNSHIP</span>
-            <span class="mono" style="font-size:10.5px; opacity:0.9;" id="idcard-period">-</span>
+
+            <div class="ojk-idcard-body">
+              <label for="prof-avatar-input" class="ojk-idcard-photo-box" title="Ketuk untuk ganti foto profil">
+                <div class="ojk-idcard-photo" id="idcard-avatar">OJ</div>
+                <span class="ojk-idcard-cam" aria-hidden="true">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                </span>
+              </label>
+
+              <div class="ojk-idcard-name" id="idcard-name">Nama Peserta</div>
+
+              <div class="ojk-idcard-ribbon">
+                <span class="ojk-ribbon-line" id="idcard-ribbon-top">Internship</span>
+                <span class="ojk-ribbon-line">OJK Daerah Istimewa Yogyakarta</span>
+              </div>
+
+              <div class="ojk-idcard-info">
+                <div class="ojk-info-row"><span class="ojk-info-k">ID No</span><span class="ojk-info-c">:</span><span class="ojk-info-v mono" id="idcard-id-no">-</span></div>
+                <div class="ojk-info-row"><span class="ojk-info-k">Email</span><span class="ojk-info-c">:</span><span class="ojk-info-v" id="idcard-email">-</span></div>
+                <div class="ojk-info-row"><span class="ojk-info-k">Phone</span><span class="ojk-info-c">:</span><span class="ojk-info-v mono" id="idcard-phone">-</span></div>
+              </div>
+
+              <div class="ojk-idcard-barcode" id="idcard-barcode" aria-label="Barcode identitas"></div>
+              <div class="ojk-idcard-addr">Jl. Jendral Sudirman No. 22</div>
+
+              <!-- Elemen kompatibilitas tersembunyi untuk skrip lama -->
+              <span id="idcard-instansi" class="hidden"></span>
+              <span id="idcard-meta" class="hidden"></span>
+              <span id="idcard-period" class="hidden"></span>
+            </div>
           </div>
         </div>
 
@@ -1194,7 +1209,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" defer></script>
   <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
-  <script src="./export.js?v=8.5.1" defer></script>
-  <script src="./app.js?v=8.5.1" defer></script>
+  <script src="./export.js?v=8.6" defer></script>
+  <script src="./app.js?v=8.6" defer></script>
 </body>
 </html>
