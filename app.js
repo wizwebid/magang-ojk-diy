@@ -1591,10 +1591,10 @@ function renderAdminLiveBoard() {
     </details>
     <details class="live-board-details" style="margin-top:8px;">
       <summary class="live-board-summary">
-        <span>Rekap kedisiplinan bulan ini (${pesertaAktif.length} peserta)</span>
+        <span>Rekap kedisiplinan bulan ini (${activeInterns.length} peserta)</span>
         ${CHEVRON_SVG}
       </summary>
-      <div class="live-board-list">${buildAdminDisciplineHtml(pesertaAktif)}</div>
+      <div class="live-board-list">${buildAdminDisciplineHtml(activeInterns)}</div>
     </details>`;
 }
 
