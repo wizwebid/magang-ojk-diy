@@ -28,7 +28,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="./styles.css?v=6.2" />
+  <link rel="stylesheet" href="./styles.css?v=7.1" />
 </head>
 <body>
   <!-- BRANDED SPLASH SCREEN (BERSIH TANPA TEKS PANJANG) -->
@@ -384,13 +384,20 @@
 
           <div>
             <div class="card">
-              <div class="section-row"><h2 class="section-title">Kalender kehadiran</h2><span class="mono" style="font-size:12px; color:var(--ink-muted);" id="cal-month-label">-</span></div>
+              <div class="section-row">
+                <div>
+                  <h2 class="section-title">Kalender kehadiran</h2>
+                  <p class="field-hint" style="margin:2px 0 0;">Ketuk tanggal untuk melihat rincian presensi dan logbook</p>
+                </div>
+                <span class="mono" style="font-size:12px; color:var(--ink-muted);" id="cal-month-label">-</span>
+              </div>
               <div class="cal-grid" id="cal-grid"></div>
-              <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:10px; font-size:11.5px; color:var(--ink-muted);">
-                <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:10px; height:10px; border-radius:3px; background:var(--ok-bg); border:1px solid var(--ok-ink);"></span>Hadir Tepat Waktu</span>
-                <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:10px; height:10px; border-radius:3px; background:var(--warn-bg); border:1px solid var(--warn-ink);"></span>Terlambat</span>
-                <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:10px; height:10px; border-radius:3px; background:var(--err-bg); border:1px solid var(--err-ink);"></span>Izin / Sakit</span>
-                <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:10px; height:10px; border-radius:3px; border:1.5px solid var(--brand);"></span>Hari Ini</span>
+              <div class="cal-legend">
+                <span class="cal-legend-item"><span class="cal-dot dot-ok"></span>Hadir</span>
+                <span class="cal-legend-item"><span class="cal-dot dot-late"></span>Terlambat</span>
+                <span class="cal-legend-item"><span class="cal-dot dot-izin"></span>Izin / Sakit</span>
+                <span class="cal-legend-item"><span class="cal-dot dot-wk"></span>Akhir Pekan</span>
+                <span class="cal-legend-item"><span class="cal-dot dot-today"></span>Hari Ini</span>
               </div>
             </div>
             <div class="card">
@@ -524,45 +531,49 @@
               <option value="weekend">Khusus Akhir Pekan / Lembur (Sabtu–Minggu Saja)</option>
             </select>
           </div>
-          <div class="switch-row" style="margin-bottom:8px;">
-            <span style="font-size:12.5px;">Sertakan seluruh rentang tanggal (termasuk yang belum ada data)</span>
+          <div class="switch-row" style="margin-bottom:12px;">
+            <span style="font-size:12.5px; color:var(--ink-secondary);">Sertakan seluruh rentang tanggal (termasuk tanggal kosong dan akhir pekan)</span>
             <input type="checkbox" id="export-fill-workdays" checked />
           </div>
-          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px;">
-            <button type="button" id="btn-filter-laporan" class="btn btn-secondary btn-sm">Perbarui Pratinjau</button>
-            <span class="field-hint" style="margin:0;">💡 Tabel pratinjau interaktif di bawah akan otomatis terisi sebelum diunduh.</span>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <button type="button" id="btn-filter-laporan" class="btn btn-secondary btn-sm">Perbarui pratinjau</button>
+            <span class="field-hint" style="margin:0;">Pratinjau diperbarui otomatis saat filter diubah</span>
           </div>
         </div>
 
-        <!-- PRATINJAU TABEL LAPORAN INTERAKTIF -->
+        <!-- PRATINJAU LAPORAN INTERAKTIF (DESKTOP TABLE + MOBILE NATIVE CARDS) -->
         <div class="card" style="margin-bottom:12px;">
           <div class="section-row" style="margin-bottom:8px;">
-            <div>
-              <h2 class="section-title">Pratinjau Tabel Laporan</h2>
-              <p class="field-hint" style="margin:0;">Cek data sebelum diekspor: <span style="display:inline-block; width:12px; height:12px; background:#FEE2E2; border:1px solid #F87171; border-radius:2px; vertical-align:middle; margin-left:4px;"></span> <b style="color:#991B1B;">Merah = Sabtu & Minggu</b> &nbsp;|&nbsp; <span style="display:inline-block; width:12px; height:12px; background:#FEF3C7; border:1px solid #FBBF24; border-radius:2px; vertical-align:middle; margin-left:4px;"></span> <b style="color:#92400E;">Kuning = Izin / Sakit</b></p>
+            <div style="min-width:0;">
+              <h2 class="section-title">Pratinjau laporan</h2>
+              <div class="report-legend">
+                <span class="report-legend-item"><span class="legend-swatch swatch-red"></span>Sabtu &amp; Minggu</span>
+                <span class="report-legend-item"><span class="legend-swatch swatch-yellow"></span>Izin / Sakit</span>
+              </div>
             </div>
-            <span class="badge" id="laporan-count">0 baris</span>
+            <span class="mono" style="font-size:11.5px; color:var(--ink-muted); flex-shrink:0;" id="laporan-count">0 baris</span>
           </div>
-          <div style="overflow-x:auto; -webkit-overflow-scrolling:touch; max-height:420px; border:1px solid var(--border-color); border-radius:var(--radius-sm);">
+          <div class="report-table-wrap">
             <table class="preview-report-table" id="table-laporan-preview">
               <thead>
                 <tr>
                   <th style="width:40px;">No</th>
-                  <th style="width:90px;">Tanggal</th>
-                  <th style="width:80px;">Hari</th>
+                  <th style="width:92px;">Tanggal</th>
+                  <th style="width:76px;">Hari</th>
                   <th style="width:140px;">Peserta</th>
-                  <th style="width:80px;">Jam Datang</th>
-                  <th style="width:80px;">Jam Pulang</th>
-                  <th style="width:75px;">Durasi</th>
-                  <th style="width:110px;">Status</th>
+                  <th style="width:76px;">Datang</th>
+                  <th style="width:76px;">Pulang</th>
+                  <th style="width:72px;">Durasi</th>
+                  <th style="width:116px;">Status</th>
                   <th>Keterangan</th>
                 </tr>
               </thead>
               <tbody id="laporan-preview-tbody">
-                <tr><td colspan="9" style="text-align:center; padding:16px; color:var(--ink-muted);">Memuat pratinjau data...</td></tr>
+                <tr><td colspan="9" style="text-align:center; padding:16px; color:var(--ink-muted);">Memuat pratinjau data</td></tr>
               </tbody>
             </table>
           </div>
+          <div id="laporan-preview-mobile" class="report-mobile-list"></div>
         </div>
 
         <div class="grid-2" style="margin-bottom:12px;">
@@ -738,8 +749,19 @@
           <div id="admin-daftar-list" class="acc-list"></div>
         </div>
         <div id="admin-panel-izin" class="hidden">
+          <div class="admin-date-bar">
+            <select id="admin-izin-date-mode" aria-label="Filter tanggal presensi">
+              <option value="today" selected>Hari ini saja</option>
+              <option value="range">Pilih rentang tanggal</option>
+              <option value="all">Semua tanggal</option>
+            </select>
+            <div class="admin-date-range hidden" id="admin-izin-range-wrap">
+              <input id="admin-izin-start" type="date" aria-label="Dari tanggal" />
+              <input id="admin-izin-end" type="date" aria-label="Sampai tanggal" />
+            </div>
+          </div>
           <div class="form-row-2" style="gap:8px; margin-bottom:10px;">
-            <input id="admin-search-izin" type="search" placeholder="Cari nama / unit..." />
+            <input id="admin-search-izin" type="search" placeholder="Cari nama atau unit" />
             <select id="admin-filter-izin-status">
               <option value="all">Semua status</option>
               <option value="Menunggu">Menunggu approval</option>
@@ -756,8 +778,19 @@
           <div id="admin-izin-list" class="acc-list"></div>
         </div>
         <div id="admin-panel-logbook" class="hidden">
+          <div class="admin-date-bar">
+            <select id="admin-logbook-date-mode" aria-label="Filter tanggal logbook">
+              <option value="today" selected>Hari ini saja</option>
+              <option value="range">Pilih rentang tanggal</option>
+              <option value="all">Semua tanggal</option>
+            </select>
+            <div class="admin-date-range hidden" id="admin-logbook-range-wrap">
+              <input id="admin-logbook-start" type="date" aria-label="Dari tanggal" />
+              <input id="admin-logbook-end" type="date" aria-label="Sampai tanggal" />
+            </div>
+          </div>
           <div class="form-row-2" style="gap:8px; margin-bottom:10px;">
-            <input id="admin-search-logbook" type="search" placeholder="Cari nama / judul / unit..." />
+            <input id="admin-search-logbook" type="search" placeholder="Cari nama, judul, atau unit" />
             <select id="admin-filter-logbook-status">
               <option value="all">Semua status</option>
               <option value="Menunggu">Menunggu persetujuan</option>
@@ -932,6 +965,21 @@
     </div>
   </div>
 
+  <!-- MODAL BOTTOM SHEET RINCIAN HARI (KALENDER & PRATINJAU) -->
+  <div id="day-detail-modal" class="modal-backdrop sheet-backdrop hidden" role="dialog" aria-modal="true" aria-label="Rincian aktivitas harian">
+    <div class="modal-card sheet-card">
+      <div class="sheet-handle"></div>
+      <div class="section-row" style="margin-bottom:12px;">
+        <div>
+          <h2 class="section-title" id="day-detail-title">Rincian harian</h2>
+          <div class="mono" style="font-size:12px; color:var(--ink-muted);" id="day-detail-subtitle">-</div>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-modal="day-detail-modal">Tutup</button>
+      </div>
+      <div id="day-detail-body" class="day-detail-body"></div>
+    </div>
+  </div>
+
   <div id="exit-confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Konfirmasi keluar aplikasi">
     <div class="modal-card" style="text-align:center; max-width:320px;">
       <img src="./logo-app.png" alt="iTrack" width="46" height="46" style="border-radius:50%; margin:0 auto 10px; display:block;" />
@@ -946,12 +994,13 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" defer></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" defer></script>
   <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
-  <script src="./export.js?v=6.2" defer></script>
-  <script src="./app.js?v=6.2" defer></script>
+  <script src="./export.js?v=7.1" defer></script>
+  <script src="./app.js?v=7.1" defer></script>
 </body>
 </html>

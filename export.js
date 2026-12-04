@@ -125,24 +125,27 @@ window.OjkExport = (function () {
   function expandAllDates(records, startDate, endDate, pesertaName, dayScope = 'all') {
     if (!startDate || !endDate) return records;
     const byDate = {};
-    records.forEach((r) => { byDate[r.tanggal] = r; });
+    records.forEach((r) => {
+      if (!byDate[r.tanggal]) byDate[r.tanggal] = [];
+      byDate[r.tanggal].push(r);
+    });
     const result = [];
     const cur = new Date(startDate + 'T00:00:00');
     const end = new Date(endDate + 'T00:00:00');
     let guard = 0;
-    while (cur <= end && guard < 180) {
+    while (cur <= end && guard < 185) {
       guard++;
       const dow = cur.getDay();
       const isWk = dow === 0 || dow === 6;
       const iso = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`;
-      
+
       let pass = true;
       if (dayScope === 'workdays' && isWk) pass = false;
       if (dayScope === 'weekend' && !isWk) pass = false;
 
       if (pass) {
-        if (byDate[iso]) {
-          result.push(byDate[iso]);
+        if (byDate[iso] && byDate[iso].length) {
+          byDate[iso].forEach((rec) => result.push(rec));
         } else {
           result.push({
             tanggal: iso,
@@ -169,16 +172,16 @@ window.OjkExport = (function () {
     setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 250);
   }
 
-  // ==================== EXCEL (.xlsx) ====================
-  function exportExcel(type, records, profileMap, cfg, meta) {
-    if (!window.XLSX) throw new Error('Pustaka Excel belum termuat');
+  // ==================== EXCEL (.xlsx) — EXCELJS DENGAN WARNA MERAH AKHIR PEKAN & KUNING IZIN ====================
+  async function exportExcel(type, records, profileMap, cfg, meta) {
     const isAbsensi = type === 'absensi';
     const isOjkStyle = isAbsensi && meta.absensiStyle === 'ojk';
     let headers = [], rows = [];
 
-    const effectiveRecords = (isAbsensi && meta.fillWorkdays && meta.singlePeserta)
+    const effectiveRecords = (isAbsensi && meta.fillWorkdays && meta.startDate && meta.endDate)
       ? expandAllDates(records, meta.startDate, meta.endDate, meta.pesertaLabel, meta.dayScope)
       : records;
+
     if (isOjkStyle) {
       headers = ['No', 'Tanggal', 'Hari', 'Bulan', 'Nama', 'Jam Datang', 'Jam Pulang', 'Status / Keterangan', 'Tanda Tangan'];
       rows = effectiveRecords.map((r, i) => {
@@ -187,8 +190,8 @@ window.OjkExport = (function () {
         const isWk = isWeekendIso(r.tanggal);
         const isIz = isIzinRecord(r);
         let note = r.status_masuk || '';
-        if (isWk && !r.jam_masuk) note = '[AKHIR PEKAN - SABTU/MINGGU]';
-        else if (isIz) note = `[${r.mode_absensi || 'IZIN'}] ${r.catatan || ''}`;
+        if (isWk && !r.jam_masuk) note = 'Akhir Pekan (Sabtu/Minggu)';
+        else if (isIz) note = `${r.mode_absensi || 'Izin'}${r.catatan ? ': ' + r.catatan : ''}`;
 
         return [
           i + 1, dd, getDayNameID(r.tanggal), MONTHS_ID[Number(mm) - 1] || mm,
@@ -204,8 +207,8 @@ window.OjkExport = (function () {
         const isWk = isWeekendIso(r.tanggal);
         const isIz = isIzinRecord(r);
         let statusText = r.status_masuk || '-';
-        if (isWk && !r.jam_masuk) statusText = 'AKHIR PEKAN';
-        else if (isIz) statusText = r.mode_absensi || 'IZIN';
+        if (isWk && !r.jam_masuk) statusText = 'Akhir Pekan';
+        else if (isIz) statusText = r.mode_absensi || 'Izin';
 
         return [
           i + 1, r.tanggal, getDayNameID(r.tanggal), p.nama_lengkap || '-', p.unit_kerja || '-',
@@ -216,13 +219,73 @@ window.OjkExport = (function () {
         ];
       });
     } else {
-      headers = ['No', 'Tanggal', 'Nama Peserta', 'Unit Kerja', 'Judul Kegiatan', 'Uraian Kegiatan', 'Jumlah Foto', 'Status Mentor', 'Catatan Mentor'];
+      headers = ['No', 'Tanggal', 'Hari', 'Nama Peserta', 'Unit Kerja', 'Judul Kegiatan', 'Uraian Kegiatan', 'Jumlah Foto', 'Status Mentor', 'Catatan Mentor'];
       rows = records.map((r, i) => {
         const p = r.profiles || profileMap[r.user_id] || {};
-        return [i + 1, r.tanggal, p.nama_lengkap || '-', r.unit_kerja || '-', r.judul || '-', r.deskripsi || '-', getLogbookPhotos(r).length, r.status_persetujuan || 'Menunggu', r.catatan_mentor || '-'];
+        return [i + 1, r.tanggal, getDayNameID(r.tanggal), p.nama_lengkap || '-', r.unit_kerja || '-', r.judul || '-', r.deskripsi || '-', getLogbookPhotos(r).length, r.status_persetujuan || 'Menunggu', r.catatan_mentor || '-'];
       });
     }
 
+    // Gunakan ExcelJS agar warna merah (Sabtu/Minggu) & kuning (Izin) ter-render penuh di Microsoft Excel
+    if (window.ExcelJS) {
+      const wb = new window.ExcelJS.Workbook();
+      const ws = wb.addWorksheet(isAbsensi ? 'Daftar Kehadiran' : 'Laporan Kerja');
+      ws.addRow(['OTORITAS JASA KEUANGAN — ' + cfg.kop_unit_kerja.toUpperCase()]).font = { bold: true, size: 12, color: { argb: 'FF831B1B' } };
+      ws.addRow([isAbsensi ? cfg.kop_judul_absensi : cfg.kop_judul_logbook]).font = { bold: true, size: 11 };
+      ws.addRow([`Periode ${fmtDateSlash(meta.startDate)} s.d. ${fmtDateSlash(meta.endDate)} · Peserta: ${meta.pesertaLabel}`]).font = { size: 10, color: { argb: 'FF475569' } };
+      ws.addRow([`SATUAN KERJA : ${cfg.kop_satuan_kerja}`]);
+      ws.addRow([`UNIT KERJA   : ${cfg.kop_unit_kerja}`]);
+      ws.addRow([`GEDUNG       : ${cfg.kop_gedung}`]);
+      ws.addRow([]);
+
+      const headerRow = ws.addRow(headers);
+      headerRow.eachCell((cell) => {
+        cell.font = { bold: true, size: 10, color: { argb: isOjkStyle ? 'FF0F172A' : 'FFFFFFFF' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isOjkStyle ? 'FFF1F5F9' : 'FF831B1B' } };
+        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+        cell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+      });
+      headerRow.height = 22;
+
+      rows.forEach((rowVals, idx) => {
+        const excelRow = ws.addRow(rowVals);
+        const rec = isAbsensi ? effectiveRecords[idx] : null;
+        const isWk = rec ? isWeekendIso(rec.tanggal) : false;
+        const isIz = rec ? isIzinRecord(rec) : false;
+
+        excelRow.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+          cell.font = { size: 10, color: { argb: isWk ? 'FF991B1B' : (isIz ? 'FF92400E' : 'FF0F172A') }, bold: isWk || isIz };
+          if (isWk) {
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEE2E2' } };
+          } else if (isIz) {
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } };
+          }
+          cell.alignment = { vertical: 'middle', horizontal: (colNumber === 1 || colNumber === 2 || colNumber === 3) ? 'center' : 'left', wrapText: true };
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+          };
+        });
+      });
+
+      ws.addRow([]);
+      ws.addRow(['', '', '', '', '', cfg.ttd_label || 'Mengetahui,']);
+      ws.addRow(['', '', '', '', '', cfg.ttd_jabatan || 'Manajer']);
+      ws.addRow([]);
+      ws.addRow(['', '', '', '', '', cfg.ttd_nama || '-']).font = { bold: true };
+      ws.addRow(['', '', '', '', '', `${cfg.ttd_kota || 'Yogyakarta'}, ${fmtTodaySlash()}`]);
+      ws.addRow([`Kode Verifikasi: ${meta.verifCode}`]).font = { size: 9, color: { argb: 'FF64748B' } };
+
+      ws.columns = headers.map((h, i) => ({ width: i === 0 ? 6 : Math.max(h.length + 5, 16) }));
+      const buf = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      triggerDownload(blob, `${meta.filePrefix}.xlsx`);
+      return;
+    }
+
+    if (!window.XLSX) throw new Error('Pustaka Excel belum termuat');
     const aoa = [
       ['OTORITAS JASA KEUANGAN — ' + cfg.kop_unit_kerja.toUpperCase()],
       [isAbsensi ? cfg.kop_judul_absensi : cfg.kop_judul_logbook],
@@ -309,7 +372,7 @@ window.OjkExport = (function () {
     const rowPhotoCounts = {};
     let head = [], body = [];
 
-    const effectiveRecords = (isAbsensi && meta.fillWorkdays && meta.singlePeserta)
+    const effectiveRecords = (isAbsensi && meta.fillWorkdays && meta.startDate && meta.endDate)
       ? expandAllDates(records, meta.startDate, meta.endDate, meta.pesertaLabel, meta.dayScope)
       : records;
     if (isOjkStyle) {
@@ -541,7 +604,7 @@ window.OjkExport = (function () {
     let headers = [];
     const dataRows = [];
 
-    const effectiveRecords = (isAbsensi && meta.fillWorkdays && meta.singlePeserta)
+    const effectiveRecords = (isAbsensi && meta.fillWorkdays && meta.startDate && meta.endDate)
       ? expandAllDates(records, meta.startDate, meta.endDate, meta.pesertaLabel, meta.dayScope)
       : records;
     if (isOjkStyle) {
@@ -662,6 +725,6 @@ window.OjkExport = (function () {
     triggerDownload(blob, `${meta.filePrefix}.docx`);
   }
 
-  return { generateVerificationCode, exportExcel, exportPdf, exportWord };
+  return { generateVerificationCode, exportExcel, exportPdf, exportWord, expandAllDates, isWeekendIso, isIzinRecord, getDayNameID };
 })();
 
