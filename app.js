@@ -791,30 +791,45 @@ $('btn-submit-izin').addEventListener('click', async () => {
   const jenis = $('absensi-jenis-izin').value;
   const cat = $('absensi-catatan-izin').value.trim();
   const sf = $('absensi-surat-input').files[0];
+  const startStr = $('absensi-izin-mulai')?.value || todayWIB();
+  const endStr = $('absensi-izin-selesai')?.value || startStr;
+  if (endStr < startStr) return showToast('Tanggal selesai tidak boleh lebih awal dari tanggal mulai', 'error');
   if (!cat) return showToast('Isi alasan izin atau sakit terlebih dahulu', 'error');
   if (!sf) return showToast('Wajib melampirkan surat izin atau surat dokter (PDF/gambar)', 'error');
-  setBusy(true, `Mengirim pengajuan ${jenis}`);
+
+  const dates = [];
+  const cur = new Date(startStr + 'T00:00:00');
+  const end = new Date(endStr + 'T00:00:00');
+  while (cur <= end && dates.length < 31) {
+    dates.push(`${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`);
+    cur.setDate(cur.getDate() + 1);
+  }
+  if (!dates.length) return showToast('Rentang tanggal tidak valid', 'error');
+
+  setBusy(true, `Mengirim pengajuan ${jenis} (${dates.length} hari)`);
   try {
     const suratPath = await uploadPrivateMedia(sf, 'surat-izin', sf.name);
-    const today = todayWIB();
-    const payload = {
-      user_id: state.session.user.id, tanggal: today, mode_absensi: jenis,
-      status_masuk: jenis, catatan: cat, bukti_izin_path: suratPath, status_approval: 'Menunggu'
-    };
-    if (jenis === 'Izin Setengah Hari') {
-      const jm = $('absensi-jam-masuk-izin')?.value;
-      const jp = $('absensi-jam-pulang-izin')?.value;
-      if (jm) payload.jam_masuk = `${today}T${jm}:00+07:00`;
-      if (jp) payload.jam_pulang = `${today}T${jp}:00+07:00`;
-    }
-    const { error } = await sb.from('absensi').upsert(payload, { onConflict: 'user_id,tanggal' });
+    const jm = $('absensi-jam-masuk-izin')?.value;
+    const jp = $('absensi-jam-pulang-izin')?.value;
+    const payloads = dates.map((tgl) => {
+      const row = {
+        user_id: state.session.user.id, tanggal: tgl, mode_absensi: jenis,
+        status_masuk: jenis, catatan: cat, bukti_izin_path: suratPath, status_approval: 'Menunggu'
+      };
+      if (jenis === 'Izin Setengah Hari') {
+        if (jm) row.jam_masuk = `${tgl}T${jm}:00+07:00`;
+        if (jp) row.jam_pulang = `${tgl}T${jp}:00+07:00`;
+      }
+      return row;
+    });
+    const { error } = await sb.from('absensi').upsert(payloads, { onConflict: 'user_id,tanggal' });
     if (error) throw error;
-    await logAudit('AJUKAN_IZIN', today, { jenis });
+    await logAudit('AJUKAN_IZIN', `${startStr} s.d. ${endStr}`, { jenis, hari: dates.length });
     $('absensi-catatan-izin').value = '';
     $('absensi-surat-input').value = '';
     if ($('absensi-jam-masuk-izin')) $('absensi-jam-masuk-izin').value = '';
     if ($('absensi-jam-pulang-izin')) $('absensi-jam-pulang-izin').value = '';
-    showToast(`Pengajuan ${jenis} terkirim ke Admin`, 'success');
+    showToast(`Pengajuan ${jenis} (${dates.length} hari) terkirim ke Admin`, 'success');
     await loadAllData();
   } catch (err) {
     showToast(err.message, 'error');
@@ -1811,6 +1826,7 @@ function renderAdminPesertaList() {
             <option value="admin" ${p.role === 'admin' ? 'selected' : ''}>Admin</option>
           </select>
           ${!isSelf ? `<button type="button" class="btn btn-secondary btn-sm" data-action="toggle-aktif" data-id="${escapeHtml(p.id)}">${p.status_aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>` : ''}
+          <button type="button" class="btn btn-primary btn-sm" data-action="admin-edit-peserta" data-id="${escapeHtml(p.id)}">Edit Profil</button>
           ${p.cv_path ? `<button type="button" class="btn btn-secondary btn-sm" data-action="preview-media" data-path="${escapeHtml(p.cv_path)}">Unduh CV</button>` : ''}
           ${!isSelf ? `<button type="button" class="btn btn-danger btn-sm" data-action="delete-peserta" data-id="${escapeHtml(p.id)}">Hapus</button>` : ''}
         </div>`
@@ -2973,6 +2989,64 @@ function initV85Features() {
       await loadAllData();
     } catch (err) {
       showToast(err.message || 'Gagal mengirim koreksi pulang', 'error');
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  // 7. v9.0: Default tanggal izin = hari ini
+  if ($('absensi-izin-mulai') && !$('absensi-izin-mulai').value) $('absensi-izin-mulai').value = todayWIB();
+  if ($('absensi-izin-selesai') && !$('absensi-izin-selesai').value) $('absensi-izin-selesai').value = todayWIB();
+
+  // 8. v9.0: Admin Edit Profil Peserta
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-action="admin-edit-peserta"]');
+    if (!btn) return;
+    const p = state.allProfiles.find((x) => x.id === btn.dataset.id);
+    if (!p) return;
+    $('admin-edit-id').value = p.id;
+    $('admin-edit-peserta-email').textContent = p.email || '-';
+    $('admin-edit-nama').value = p.nama_lengkap || '';
+    $('admin-edit-nim').value = p.nim_nis || p.nim || '';
+    $('admin-edit-hp').value = p.no_hp || '';
+    $('admin-edit-instansi').value = p.asal_instansi || p.instansi || '';
+    $('admin-edit-jurusan').value = p.jurusan || '';
+    $('admin-edit-pembimbing').value = p.pembimbing_kampus || '';
+    $('admin-edit-mulai').value = p.tanggal_mulai || '';
+    $('admin-edit-selesai').value = p.tanggal_selesai || '';
+    const unitSel = $('admin-edit-unit');
+    if (unitSel && $('prof-unit')) {
+      unitSel.innerHTML = $('prof-unit').innerHTML;
+      unitSel.value = p.unit_kerja || '';
+    }
+    $('admin-edit-peserta-modal').classList.remove('hidden');
+  });
+
+  $('admin-edit-peserta-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = $('admin-edit-id').value;
+    if (!id) return;
+    setBusy(true, 'Menyimpan profil peserta');
+    try {
+      const payload = {
+        nama_lengkap: $('admin-edit-nama').value.trim(),
+        nim_nis: $('admin-edit-nim').value.trim(),
+        no_hp: $('admin-edit-hp').value.trim(),
+        asal_instansi: $('admin-edit-instansi').value.trim(),
+        jurusan: $('admin-edit-jurusan').value.trim(),
+        unit_kerja: $('admin-edit-unit').value,
+        pembimbing_kampus: $('admin-edit-pembimbing').value.trim(),
+        tanggal_mulai: $('admin-edit-mulai').value || null,
+        tanggal_selesai: $('admin-edit-selesai').value || null
+      };
+      const { error } = await sb.from('profiles').update(payload).eq('id', id);
+      if (error) throw error;
+      await logAudit('ADMIN_EDIT_PROFIL', id, { nama: payload.nama_lengkap, unit: payload.unit_kerja });
+      $('admin-edit-peserta-modal').classList.add('hidden');
+      showToast('Profil peserta berhasil diperbarui', 'success');
+      await loadAllData();
+    } catch (err) {
+      showToast(err.message || 'Gagal memperbarui profil peserta', 'error');
     } finally {
       setBusy(false);
     }

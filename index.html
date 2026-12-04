@@ -28,7 +28,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="./styles.css?v=8.7" />
+  <link rel="stylesheet" href="./styles.css?v=9.0" />
 </head>
 <body>
   <!-- BRANDED SPLASH SCREEN (BERSIH TANPA TEKS PANJANG) -->
@@ -440,6 +440,16 @@
         <div class="home-desktop-grid">
           <div class="card">
             <h2 class="section-title" style="margin-bottom:10px;">Ajukan izin atau sakit</h2>
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="absensi-izin-mulai">Dari tanggal</label>
+                <input id="absensi-izin-mulai" type="date" />
+              </div>
+              <div class="form-group">
+                <label for="absensi-izin-selesai">Sampai tanggal</label>
+                <input id="absensi-izin-selesai" type="date" />
+              </div>
+            </div>
             <div class="form-group">
               <label for="absensi-jenis-izin">Jenis ketidakhadiran</label>
               <select id="absensi-jenis-izin">
@@ -1228,6 +1238,41 @@
     </div>
   </div>
 
+  <!-- MODAL ADMIN EDIT PROFIL PESERTA (v9.0) -->
+  <div id="admin-edit-peserta-modal" class="modal-backdrop sheet-backdrop hidden" role="dialog" aria-modal="true" aria-label="Edit profil peserta">
+    <div class="modal-card sheet-card">
+      <div class="sheet-handle"></div>
+      <div class="section-row" style="margin-bottom:10px;">
+        <div>
+          <h2 class="section-title">Edit profil peserta</h2>
+          <div class="mono" style="font-size:12px; color:var(--ink-muted);" id="admin-edit-peserta-email">-</div>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-modal="admin-edit-peserta-modal">Tutup</button>
+      </div>
+      <form id="admin-edit-peserta-form">
+        <input type="hidden" id="admin-edit-id" />
+        <div class="form-group"><label for="admin-edit-nama">Nama lengkap</label><input id="admin-edit-nama" type="text" required /></div>
+        <div class="form-row-2">
+          <div class="form-group"><label for="admin-edit-nim">NIM / NIS</label><input id="admin-edit-nim" type="text" /></div>
+          <div class="form-group"><label for="admin-edit-hp">No. HP / WA</label><input id="admin-edit-hp" type="tel" /></div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group"><label for="admin-edit-instansi">Universitas / Sekolah</label><input id="admin-edit-instansi" type="text" /></div>
+          <div class="form-group"><label for="admin-edit-jurusan">Jurusan</label><input id="admin-edit-jurusan" type="text" /></div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group"><label for="admin-edit-unit">Unit kerja</label><select id="admin-edit-unit"></select></div>
+          <div class="form-group"><label for="admin-edit-pembimbing">Pembimbing kampus</label><input id="admin-edit-pembimbing" type="text" /></div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group"><label for="admin-edit-mulai">Mulai magang</label><input id="admin-edit-mulai" type="date" /></div>
+          <div class="form-group"><label for="admin-edit-selesai">Selesai magang</label><input id="admin-edit-selesai" type="date" /></div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Simpan perubahan peserta</button>
+      </form>
+    </div>
+  </div>
+
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" defer></script>
@@ -1236,7 +1281,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" defer></script>
   <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
-  <script src="./export.js?v=8.7" defer></script>
-  <script src="./app.js?v=8.7" defer></script>
+  <script src="./export.js?v=9.0" defer></script>
+  <script src="./app.js?v=9.0" defer></script>
 </body>
 </html>
