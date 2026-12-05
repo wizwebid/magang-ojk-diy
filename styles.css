@@ -1866,3 +1866,117 @@ button.cal-day.st-izin {
 @media (max-width: 767px) {
   #btn-logout { display: none; }
 }
+
+/* ==================== v10.0: FLUID NATIVE ANIMATIONS, SVG WAVE, CHIPS & PHOTO THUMBS ==================== */
+@keyframes sheetSlideUp {
+  from { opacity: 0; transform: translateY(36px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes backdropFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.modal-backdrop:not(.hidden) {
+  animation: backdropFade 0.18s var(--ease) both;
+}
+.sheet-backdrop:not(.hidden) .sheet-card {
+  animation: sheetSlideUp 0.24s var(--ios-spring) both;
+}
+
+/* Tactile press feedback */
+.btn, .quick-tile, .acc-card, .admin-menu-btn, .seg-btn, .quick-chip {
+  transition: transform 0.12s var(--ease), background-color 0.15s var(--ease), border-color 0.15s var(--ease), opacity 0.15s var(--ease);
+}
+.btn:active, .quick-tile:active, .quick-chip:active {
+  transform: scale(0.96);
+}
+
+/* SVG Mascot Melambai di Beranda */
+.home-wave-mascot {
+  border: none;
+  background: transparent;
+  padding: 0;
+  flex-shrink: 0;
+  cursor: pointer;
+  border-radius: 50%;
+  transition: transform 0.15s var(--ease);
+}
+.home-wave-mascot:active { transform: scale(0.92); }
+@keyframes ojkWaveArm {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(-16deg); }
+  40% { transform: rotate(12deg); }
+  60% { transform: rotate(-12deg); }
+  80% { transform: rotate(6deg); }
+}
+.svg-wave-arm {
+  transform-origin: 40px 38px;
+  animation: ojkWaveArm 2.6s ease-in-out infinite;
+}
+
+/* Quick Chips Template Logbook */
+.quick-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.quick-chip {
+  border: 1px solid var(--border-strong);
+  background: var(--surface-soft);
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 5px 11px;
+  border-radius: 99px;
+  cursor: pointer;
+}
+.quick-chip:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+  background: var(--brand-soft);
+}
+
+/* Thumbnail Foto Logbook dengan Tombol Hapus Satuan */
+.photo-thumb-wrap {
+  position: relative;
+  display: inline-block;
+}
+.photo-remove-btn {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid #FFFFFF;
+  background: #DC2626;
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+}
+
+/* Banner Auto-Update Service Worker */
+.sw-update-bar {
+  position: fixed;
+  bottom: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  background: #141413;
+  color: #FFFFFF;
+  padding: 10px 14px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12.5px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+  max-width: calc(100vw - 24px);
+}

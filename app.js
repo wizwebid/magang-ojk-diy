@@ -842,24 +842,47 @@ $('btn-submit-izin').addEventListener('click', async () => {
   }
 });
 
-// ==================== MULTI-FOTO LOGBOOK & PENGAJUAN EDIT ====================
-$('logbook-foto').addEventListener('change', (e) => {
-  const files = Array.from(e.target.files || []).slice(0, 4);
+// ==================== MULTI-FOTO LOGBOOK & PENGAJUAN EDIT (v10.0: 5x/HARI + KOMPRESI HD + HAPUS SATUAN) ====================
+function renderLogbookPhotoPreview() {
+  const files = state.logbookPendingFiles || [];
   $('logbook-photo-preview').innerHTML = files
-    .map((f) => `<img src="${URL.createObjectURL(f)}" class="photo-thumb" alt="Pratinjau" />`)
+    .map((f, idx) => `<div class="photo-thumb-wrap"><img src="${URL.createObjectURL(f)}" class="photo-thumb" alt="Pratinjau" /><button type="button" class="photo-remove-btn" data-remove-photo="${idx}" aria-label="Hapus foto">×</button></div>`)
     .join('');
+  $('logbook-photo-preview').querySelectorAll('[data-remove-photo]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.logbookPendingFiles.splice(Number(btn.dataset.removePhoto), 1);
+      renderLogbookPhotoPreview();
+    });
+  });
+}
+
+$('logbook-foto').addEventListener('change', (e) => {
+  const picked = Array.from(e.target.files || []);
+  state.logbookPendingFiles = [...(state.logbookPendingFiles || []), ...picked].slice(0, 4);
+  renderLogbookPhotoPreview();
 });
 
 $('logbook-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  setBusy(true, 'Menyimpan logbook & foto');
+  const editId = $('logbook-edit-id').value;
+  const tglLog = $('logbook-tanggal').value;
+  if (!editId) {
+    const todayCount = (state.myLogbook || []).filter((l) => l.tanggal === tglLog).length;
+    if (todayCount >= 5) {
+      return showToast('Batas maksimal 5 logbook per hari telah tercapai (maks 20 foto/hari)', 'error');
+    }
+  }
+  setBusy(true, 'Mengompresi & menyimpan logbook');
   try {
-    const editId = $('logbook-edit-id').value;
-    const files = Array.from($('logbook-foto').files || []).slice(0, 4);
+    const files = (state.logbookPendingFiles && state.logbookPendingFiles.length)
+      ? state.logbookPendingFiles.slice(0, 4)
+      : Array.from($('logbook-foto').files || []).slice(0, 4);
     const uploadedPaths = [];
     for (const f of files) {
-      uploadedPaths.push(await uploadPrivateMedia(f, 'logbook', f.name));
+      const hdFile = await compressImageHD(f, 1600, 0.86);
+      uploadedPaths.push(await uploadPrivateMedia(hdFile, 'logbook', hdFile.name));
     }
+    state.logbookPendingFiles = [];
 
     const payload = {
       user_id: state.session.user.id,
@@ -3092,6 +3115,143 @@ function showConfirmSheet(title, msg, okLabel = 'Ya, Lanjutkan') {
 }
 
 initV8Interactions();
+// ==================== v10.0: LOGBOOK 5x/HARI, KOMPRESI HD, DRAFT, HAPTIC, IZIN WORKDAYS & AUTO-UPDATE ====================
+function compressImageHD(file, maxSide = 1600, quality = 0.86) {
+  return new Promise((resolve) => {
+    if (!file || !file.type?.startsWith('image/')) return resolve(file);
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      let { naturalWidth: w, naturalHeight: h } = img;
+      if (w <= maxSide && h <= maxSide && file.size <= 450 * 1024) return resolve(file);
+      const ratio = Math.min(1, maxSide / Math.max(w, h));
+      const cw = Math.round(w * ratio);
+      const ch = Math.round(h * ratio);
+      const canvas = document.createElement('canvas');
+      canvas.width = cw;
+      canvas.height = ch;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, cw, ch);
+      canvas.toBlob((blob) => {
+        if (!blob) return resolve(file);
+        resolve(new File([blob], file.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' }));
+      }, 'image/jpeg', quality);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+    img.src = url;
+  });
+}
+
+function updateLogbookDailyQuota() {
+  const el = $('logbook-daily-quota');
+  if (!el) return;
+  const tgl = $('logbook-tanggal')?.value || todayWIB();
+  const count = (state.myLogbook || []).filter((l) => l.tanggal === tgl).length;
+  el.textContent = `${count}/5`;
+  el.className = `badge mono ${count >= 5 ? 'badge-err' : count >= 3 ? 'badge-warn' : 'badge-neutral'}`;
+}
+
+function updateIzinWorkdaysInfo() {
+  const info = $('izin-workdays-info');
+  if (!info) return;
+  const s = $('absensi-izin-mulai')?.value || todayWIB();
+  const e = $('absensi-izin-selesai')?.value || s;
+  if (e < s) {
+    info.textContent = 'Tanggal selesai harus setelah tanggal mulai';
+    return;
+  }
+  let total = 0, workdays = 0;
+  const cur = new Date(s + 'T00:00:00');
+  const end = new Date(e + 'T00:00:00');
+  while (cur <= end && total < 31) {
+    total++;
+    const dow = cur.getDay();
+    if (dow !== 0 && dow !== 6) workdays++;
+    cur.setDate(cur.getDate() + 1);
+  }
+  const wk = total - workdays;
+  info.textContent = `${workdays} hari kerja efektif${wk > 0 ? ` (${wk} hari akhir pekan)` : ''}`;
+}
+
+function initV10Features() {
+  // 1. Haptic tap feedback ringan pada tombol navigasi & kontrol segmen
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('.bottom-nav-btn, .bottom-nav-fab, .seg-btn, .quick-chip, .quick-tile')) {
+      try { navigator.vibrate?.(8); } catch { /* ignore */ }
+    }
+  });
+
+  // 2. Mascot SVG interaktif di Beranda
+  $('home-wave-mascot')?.addEventListener('click', () => {
+    try { navigator.vibrate?.(10); } catch { /* ignore */ }
+    const today = todayWIB();
+    const abs = (state.myAbsensi || []).find((a) => a.tanggal === today);
+    const logs = (state.myLogbook || []).filter((l) => l.tanggal === today).length;
+    const msg = abs?.jam_masuk
+      ? `Halo ${state.profile?.nama_lengkap || 'Peserta'}! Presensi hari ini tercatat (${fmtTimeWIB(abs.jam_masuk)}) · Logbook: ${logs}/5.`
+      : `Halo ${state.profile?.nama_lengkap || 'Peserta'}! Jangan lupa absen masuk dan isi logbook hari ini ya.`;
+    showToast(msg, 'success');
+  });
+
+  // 3. Quick Chips Template Logbook
+  document.querySelectorAll('#logbook-quick-chips .quick-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      if ($('logbook-judul') && !$('logbook-judul').value.trim()) $('logbook-judul').value = chip.dataset.chipTitle || '';
+      if ($('logbook-deskripsi') && !$('logbook-deskripsi').value.trim()) $('logbook-deskripsi').value = chip.dataset.chipDesc || '';
+      localStorage.setItem('itrack_logbook_draft', JSON.stringify({
+        judul: $('logbook-judul')?.value || '',
+        deskripsi: $('logbook-deskripsi')?.value || ''
+      }));
+    });
+  });
+
+  // 4. Auto-Save Draft Logbook di localStorage
+  const draftKey = 'itrack_logbook_draft';
+  try {
+    const saved = JSON.parse(localStorage.getItem(draftKey) || 'null');
+    if (saved && !$('logbook-edit-id')?.value) {
+      if ($('logbook-judul') && !saved.judul === false) $('logbook-judul').value = saved.judul;
+      if ($('logbook-deskripsi') && saved.deskripsi) $('logbook-deskripsi').value = saved.deskripsi;
+    }
+  } catch { /* ignore */ }
+
+  ['logbook-judul', 'logbook-deskripsi'].forEach((id) => {
+    $(id)?.addEventListener('input', () => {
+      if ($('logbook-edit-id')?.value) return;
+      localStorage.setItem(draftKey, JSON.stringify({
+        judul: $('logbook-judul')?.value || '',
+        deskripsi: $('logbook-deskripsi')?.value || ''
+      }));
+    });
+  });
+  $('logbook-form')?.addEventListener('submit', () => {
+    localStorage.removeItem(draftKey);
+  });
+  $('logbook-tanggal')?.addEventListener('change', updateLogbookDailyQuota);
+
+  // 5. Kalkulasi hari kerja efektif pada form Izin
+  $('absensi-izin-mulai')?.addEventListener('change', updateIzinWorkdaysInfo);
+  $('absensi-izin-selesai')?.addEventListener('change', updateIzinWorkdaysInfo);
+  updateIzinWorkdaysInfo();
+  updateLogbookDailyQuota();
+
+  // 6. Auto-Update Banner saat Service Worker baru terpasang
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (document.getElementById('sw-update-bar')) return;
+      const bar = document.createElement('div');
+      bar.id = 'sw-update-bar';
+      bar.className = 'sw-update-bar';
+      bar.innerHTML = '<span>Pembaruan iTrack tersedia</span><button type="button" class="btn btn-primary btn-sm" onclick="location.reload()">Muat ulang</button>';
+      document.body.appendChild(bar);
+    });
+  }
+}
+
+initV10Features();
 initAppScreenGuards();
 initSwipeToAbsen();
 startClock();

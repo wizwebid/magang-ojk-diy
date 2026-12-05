@@ -28,7 +28,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="./styles.css?v=9.5" />
+  <link rel="stylesheet" href="./styles.css?v=10.0" />
 </head>
 <body>
   <!-- BRANDED SPLASH SCREEN (BERSIH TANPA TEKS PANJANG) -->
@@ -289,9 +289,23 @@
       <!-- ==================== TAB 1: BERANDA ==================== -->
       <section id="tab-beranda" class="tab-section">
         <div class="home-greeting-row">
-          <div>
-            <div class="greeting-eyebrow" id="home-greeting-time">Kantor OJK DIY · Learn. Grow. Lead.</div>
-            <h1 class="greeting-title"><span id="home-greeting-prefix">Selamat Datang,</span> <span id="home-user-name">Peserta</span> <span class="accent" id="home-unit-accent"></span></h1>
+          <div style="display:flex; align-items:center; gap:12px; min-width:0; flex:1;">
+            <button type="button" id="home-wave-mascot" class="home-wave-mascot" title="Halo! Semangat magang hari ini" aria-label="Ilustrasi sapaan">
+              <svg width="46" height="46" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="32" cy="32" r="30" fill="#FDF2F2" stroke="#831B1B" stroke-opacity="0.16" stroke-width="2"/>
+                <circle cx="30" cy="24" r="9" fill="#FDBA74"/>
+                <path d="M21 22c0-5 4-9 9-9s9 4 9 9c-2-2-5-3-9-3s-7 1-9 3Z" fill="#1E293B"/>
+                <path d="M17 50c1-9 6-14 13-14s12 5 13 14" fill="#831B1B"/>
+                <g class="svg-wave-arm">
+                  <path d="M40 38c4-4 8-9 10-14" stroke="#FDBA74" stroke-width="5" stroke-linecap="round"/>
+                  <circle cx="51" cy="22" r="3.5" fill="#FDBA74"/>
+                </g>
+              </svg>
+            </button>
+            <div style="min-width:0;">
+              <div class="greeting-eyebrow" id="home-greeting-time">Kantor OJK DIY · Learn. Grow. Lead.</div>
+              <h1 class="greeting-title"><span id="home-greeting-prefix">Selamat Datang,</span> <span id="home-user-name">Peserta</span> <span class="accent" id="home-unit-accent"></span></h1>
+            </div>
           </div>
           <div class="avatar-ring" id="home-avatar">OJ</div>
         </div>
@@ -440,6 +454,11 @@
         <div class="home-desktop-grid">
           <div class="card">
             <h2 class="section-title" style="margin-bottom:10px;">Ajukan izin atau sakit</h2>
+            <div class="seg-control" data-seg-for="absensi-jenis-izin" role="tablist" style="margin-bottom:10px;">
+              <button type="button" class="seg-btn active" data-seg-val="Izin Seharian">Izin Seharian</button>
+              <button type="button" class="seg-btn" data-seg-val="Izin Setengah Hari">Setengah Hari</button>
+              <button type="button" class="seg-btn" data-seg-val="Sakit">Sakit</button>
+            </div>
             <div class="form-row-2">
               <div class="form-group">
                 <label for="absensi-izin-mulai">Dari tanggal</label>
@@ -450,7 +469,8 @@
                 <input id="absensi-izin-selesai" type="date" />
               </div>
             </div>
-            <div class="form-group">
+            <div id="izin-workdays-info" class="field-hint" style="margin:-4px 0 10px; color:var(--brand); font-weight:500;">1 hari kerja efektif</div>
+            <div class="form-group hidden">
               <label for="absensi-jenis-izin">Jenis ketidakhadiran</label>
               <select id="absensi-jenis-izin">
                 <option value="Izin Seharian">Izin Seharian</option>
@@ -492,11 +512,20 @@
         <div class="home-desktop-grid">
           <div class="card">
             <div class="section-row">
-              <h2 class="section-title" id="logbook-form-title">Tulis kegiatan harian</h2>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <h2 class="section-title" id="logbook-form-title">Tulis kegiatan harian</h2>
+                <span class="badge badge-neutral mono" id="logbook-daily-quota">0/5</span>
+              </div>
               <div style="display:flex; gap:6px;">
                 <button type="button" id="btn-copy-prev-logbook" class="btn btn-secondary btn-sm">Salin kemarin</button>
                 <button type="button" id="btn-cancel-edit-logbook" class="btn btn-ghost btn-sm hidden">Batal edit</button>
               </div>
+            </div>
+            <div class="quick-chips-row" id="logbook-quick-chips">
+              <button type="button" class="quick-chip" data-chip-title="Rapat Koordinasi Unit" data-chip-desc="Mengikuti rapat koordinasi internal unit dan mencatat poin tindak lanjut.">Rapat Unit</button>
+              <button type="button" class="quick-chip" data-chip-title="Administrasi &amp; Pengarsipan" data-chip-desc="Melakukan verifikasi, penataan, dan pengarsipan dokumen administrasi.">Administrasi</button>
+              <button type="button" class="quick-chip" data-chip-title="Analisis &amp; Olah Data" data-chip-desc="Menyusun rekapitulasi dan analisis data pendukung laporan unit.">Olah Data</button>
+              <button type="button" class="quick-chip" data-chip-title="Pelayanan &amp; Edukasi" data-chip-desc="Mendampingi kegiatan pelayanan informasi dan edukasi masyarakat.">Pelayanan</button>
             </div>
             <form id="logbook-form">
               <input type="hidden" id="logbook-edit-id" value="" />
@@ -1307,7 +1336,7 @@
     </div>
   </div>
 
-  <script src="./export.js?v=9.5" defer></script>
-  <script src="./app.js?v=9.5" defer></script>
+  <script src="./export.js?v=10.0" defer></script>
+  <script src="./app.js?v=10.0" defer></script>
 </body>
 </html>
