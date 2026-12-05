@@ -28,7 +28,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="./styles.css?v=9.0" />
+  <link rel="stylesheet" href="./styles.css?v=9.5" />
 </head>
 <body>
   <!-- BRANDED SPLASH SCREEN (BERSIH TANPA TEKS PANJANG) -->
@@ -531,45 +531,57 @@
       <section id="tab-laporan" class="tab-section hidden">
         <h1 class="page-heading" style="margin-bottom:12px;">Laporan dan ekspor resmi</h1>
         <div class="card" style="margin-bottom:12px;">
-          <div class="seg-control" id="laporan-quick-range" role="tablist" aria-label="Rentang tanggal cepat">
+          <div class="seg-control" id="laporan-quick-range" role="tablist" aria-label="Rentang tanggal cepat" style="margin-bottom:0;">
             <button type="button" class="seg-btn active" data-quick-range="month">Bulan ini</button>
             <button type="button" class="seg-btn" data-quick-range="week">Minggu ini</button>
             <button type="button" class="seg-btn" data-quick-range="7d">7 hari</button>
             <button type="button" class="seg-btn" data-quick-range="prev-month">Bulan lalu</button>
           </div>
-          <div class="form-row-2">
-            <div class="form-group"><label for="export-start">Dari tanggal</label><input id="export-start" type="date" /></div>
-            <div class="form-group"><label for="export-end">Sampai tanggal</label><input id="export-end" type="date" /></div>
-          </div>
-          <div class="form-row-2">
-            <div class="form-group hidden" id="export-peserta-wrap">
-              <label for="export-peserta">Akun peserta (Admin/Mentor)</label>
-              <select id="export-peserta"><option value="all">Semua peserta</option></select>
+          <details class="settings-group" style="margin-top:10px;">
+            <summary class="settings-summary" style="padding:10px 12px;">
+              <span class="settings-summary-left">
+                <span class="settings-icon" aria-hidden="true" style="width:28px; height:28px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg></span>
+                <span>
+                  <span class="settings-title" style="font-size:13px;">Pengaturan lanjutan laporan</span>
+                  <span class="settings-sub" style="font-size:11px;">Tanggal kustom, peserta, format tabel, dan cakupan hari</span>
+                </span>
+              </span>
+              <svg class="settings-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+            </summary>
+            <div class="settings-body" style="padding-top:10px;">
+              <div class="form-row-2">
+                <div class="form-group"><label for="export-start">Dari tanggal</label><input id="export-start" type="date" /></div>
+                <div class="form-group"><label for="export-end">Sampai tanggal</label><input id="export-end" type="date" /></div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group hidden" id="export-peserta-wrap">
+                  <label for="export-peserta">Akun peserta (Admin/Mentor)</label>
+                  <select id="export-peserta"><option value="all">Semua peserta</option></select>
+                </div>
+                <div class="form-group">
+                  <label for="export-absensi-style">Format daftar kehadiran</label>
+                  <select id="export-absensi-style">
+                    <option value="ojk">Versi resmi OJK (lengkap Status/Catatan)</option>
+                    <option value="ojk_clean">Versi resmi OJK ringkas (tanpa Status/Catatan)</option>
+                    <option value="foto">Versi lengkap dengan foto selfie + GPS</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="export-day-scope">Cakupan Hari &amp; Tanggal Laporan</label>
+                <select id="export-day-scope">
+                  <option value="all">Semua Hari (Senin–Minggu, Sabtu &amp; Minggu Ditandai Merah)</option>
+                  <option value="workdays">Hari Kerja Reguler Saja (Senin–Jumat)</option>
+                  <option value="weekend">Khusus Akhir Pekan / Lembur (Sabtu–Minggu Saja)</option>
+                </select>
+              </div>
+              <div class="switch-row" style="margin-bottom:10px;">
+                <span style="font-size:12.5px; color:var(--ink-secondary);">Sertakan seluruh rentang tanggal (termasuk tanggal kosong dan akhir pekan)</span>
+                <input type="checkbox" id="export-fill-workdays" checked />
+              </div>
+              <button type="button" id="btn-filter-laporan" class="btn btn-secondary btn-sm btn-full">Perbarui pratinjau</button>
             </div>
-            <div class="form-group">
-              <label for="export-absensi-style">Format daftar kehadiran</label>
-              <select id="export-absensi-style">
-                <option value="ojk">Versi resmi OJK (tanda tangan basah + QR)</option>
-                <option value="foto">Versi lengkap dengan foto selfie + GPS + QR</option>
-              </select>
-            </div>
-          </div>
-          <div class="form-group">
-            <label for="export-day-scope">Cakupan Hari & Tanggal Laporan</label>
-            <select id="export-day-scope">
-              <option value="all">Semua Hari (Senin–Minggu, Sabtu & Minggu Ditandai Merah)</option>
-              <option value="workdays">Hari Kerja Reguler Saja (Senin–Jumat)</option>
-              <option value="weekend">Khusus Akhir Pekan / Lembur (Sabtu–Minggu Saja)</option>
-            </select>
-          </div>
-          <div class="switch-row" style="margin-bottom:12px;">
-            <span style="font-size:12.5px; color:var(--ink-secondary);">Sertakan seluruh rentang tanggal (termasuk tanggal kosong dan akhir pekan)</span>
-            <input type="checkbox" id="export-fill-workdays" checked />
-          </div>
-          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-            <button type="button" id="btn-filter-laporan" class="btn btn-secondary btn-sm">Perbarui pratinjau</button>
-            <span class="field-hint" style="margin:0;">Pratinjau diperbarui otomatis saat filter diubah</span>
-          </div>
+          </details>
         </div>
 
         <!-- PRATINJAU LAPORAN INTERAKTIF (DESKTOP TABLE + MOBILE NATIVE CARDS) -->
@@ -882,6 +894,7 @@
               <button type="button" id="btn-install-profil" class="btn btn-primary btn-sm">Pasang</button>
             </div>
           </div>
+          <button type="button" id="btn-logout-profil" class="btn btn-danger btn-full" style="margin-top:4px;">Keluar dari akun</button>
         </div>
       </section>
 
@@ -1281,7 +1294,20 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" defer></script>
   <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
-  <script src="./export.js?v=9.0" defer></script>
-  <script src="./app.js?v=9.0" defer></script>
+  <!-- MODAL BOTTOM SHEET KONFIRMASI NATIVE (v9.5 PENGGANTI confirm()) -->
+  <div id="confirm-sheet-modal" class="modal-backdrop sheet-backdrop hidden" role="dialog" aria-modal="true" aria-label="Konfirmasi tindakan">
+    <div class="modal-card sheet-card">
+      <div class="sheet-handle"></div>
+      <h2 class="section-title" id="confirm-sheet-title" style="margin-bottom:6px;">Konfirmasi</h2>
+      <p id="confirm-sheet-msg" style="font-size:13px; color:var(--ink-secondary); margin-bottom:16px; line-height:1.5;">-</p>
+      <div style="display:flex; gap:10px;">
+        <button type="button" id="btn-confirm-sheet-cancel" class="btn btn-secondary" style="flex:1;">Batal</button>
+        <button type="button" id="btn-confirm-sheet-ok" class="btn btn-primary" style="flex:1;">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./export.js?v=9.5" defer></script>
+  <script src="./app.js?v=9.5" defer></script>
 </body>
 </html>

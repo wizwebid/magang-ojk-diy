@@ -175,14 +175,26 @@ window.OjkExport = (function () {
   // ==================== EXCEL (.xlsx) — EXCELJS DENGAN WARNA MERAH AKHIR PEKAN & KUNING IZIN ====================
   async function exportExcel(type, records, profileMap, cfg, meta) {
     const isAbsensi = type === 'absensi';
-    const isOjkStyle = isAbsensi && meta.absensiStyle === 'ojk';
+    const isOjkClean = isAbsensi && meta.absensiStyle === 'ojk_clean';
+    const isOjkStyle = isAbsensi && (meta.absensiStyle === 'ojk' || isOjkClean);
     let headers = [], rows = [];
 
     const effectiveRecords = (isAbsensi && meta.fillWorkdays && meta.startDate && meta.endDate)
       ? expandAllDates(records, meta.startDate, meta.endDate, meta.pesertaLabel, meta.dayScope)
       : records;
 
-    if (isOjkStyle) {
+    if (isOjkClean) {
+      headers = ['No', 'Tanggal', 'Hari', 'Bulan', 'Nama', 'Jam Datang', 'Jam Pulang', 'Tanda Tangan'];
+      rows = effectiveRecords.map((r, i) => {
+        const [, mm, dd] = (r.tanggal || '2026-01-01').split('-');
+        const p = r.profiles || profileMap[r.user_id] || {};
+        return [
+          i + 1, dd, getDayNameID(r.tanggal), MONTHS_ID[Number(mm) - 1] || mm,
+          p.nama_lengkap || meta.pesertaLabel,
+          fmtTimeWIB(r.jam_masuk), fmtTimeWIB(r.jam_pulang), ''
+        ];
+      });
+    } else if (isOjkStyle) {
       headers = ['No', 'Tanggal', 'Hari', 'Bulan', 'Nama', 'Jam Datang', 'Jam Pulang', 'Status / Keterangan', 'Tanda Tangan'];
       rows = effectiveRecords.map((r, i) => {
         const [, mm, dd] = (r.tanggal || '2026-01-01').split('-');
@@ -314,7 +326,8 @@ window.OjkExport = (function () {
     if (!window.jspdf?.jsPDF) throw new Error('Pustaka PDF belum termuat');
     const { jsPDF } = window.jspdf;
     const isAbsensi = type === 'absensi';
-    const isOjkStyle = isAbsensi && meta.absensiStyle === 'ojk';
+    const isOjkClean = isAbsensi && meta.absensiStyle === 'ojk_clean';
+    const isOjkStyle = isAbsensi && (meta.absensiStyle === 'ojk' || isOjkClean);
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
     const pageW = doc.internal.pageSize.getWidth();
     const pageH = doc.internal.pageSize.getHeight();
@@ -375,7 +388,18 @@ window.OjkExport = (function () {
     const effectiveRecords = (isAbsensi && meta.fillWorkdays && meta.startDate && meta.endDate)
       ? expandAllDates(records, meta.startDate, meta.endDate, meta.pesertaLabel, meta.dayScope)
       : records;
-    if (isOjkStyle) {
+    if (isOjkClean) {
+      headers = ['No', 'Tanggal', 'Hari', 'Bulan', 'Nama', 'Jam Datang', 'Jam Pulang', 'Tanda Tangan'];
+      rows = effectiveRecords.map((r, i) => {
+        const [, mm, dd] = (r.tanggal || '2026-01-01').split('-');
+        const p = r.profiles || profileMap[r.user_id] || {};
+        return [
+          i + 1, dd, getDayNameID(r.tanggal), MONTHS_ID[Number(mm) - 1] || mm,
+          p.nama_lengkap || meta.pesertaLabel,
+          fmtTimeWIB(r.jam_masuk), fmtTimeWIB(r.jam_pulang), ''
+        ];
+      });
+    } else if (isOjkStyle) {
       head = [['No', 'Tanggal', 'Hari', 'Bulan', 'Nama', 'Jam Datang', 'Jam Pulang', 'Status / Catatan', 'Tanda Tangan']];
       body = effectiveRecords.map((r, i) => {
         const [, mm, dd] = (r.tanggal || '2026-01-01').split('-');
@@ -461,7 +485,9 @@ window.OjkExport = (function () {
         textColor: isOjkStyle ? [0, 0, 0] : [255, 255, 255],
         fontStyle: 'bold', halign: 'center', lineColor: isOjkStyle ? [0, 0, 0] : [131, 27, 27], lineWidth: 0.3
       },
-      columnStyles: isOjkStyle
+      columnStyles: isOjkClean
+        ? { 0: { halign: 'center', cellWidth: 8 }, 1: { halign: 'center', cellWidth: 15 }, 2: { halign: 'center', cellWidth: 18 }, 3: { halign: 'center', cellWidth: 22 }, 4: { cellWidth: 59 }, 5: { halign: 'center', cellWidth: 20 }, 6: { halign: 'center', cellWidth: 20 }, 7: { cellWidth: 30 } }
+        : isOjkStyle
         ? { 0: { halign: 'center', cellWidth: 8 }, 1: { halign: 'center', cellWidth: 14 }, 2: { halign: 'center', cellWidth: 16 }, 3: { halign: 'center', cellWidth: 20 }, 4: { cellWidth: 44 }, 5: { halign: 'center', cellWidth: 18 }, 6: { halign: 'center', cellWidth: 18 }, 7: { cellWidth: 30 }, 8: { cellWidth: 24 } }
         : isAbsensi
           ? { 0: { cellWidth: 8, halign: 'center' }, 1: { cellWidth: 17, halign: 'center' }, 2: { cellWidth: 15, halign: 'center' }, 3: { cellWidth: 38 }, 4: { cellWidth: 32 }, 5: { cellWidth: 28 }, 6: { cellWidth: 28 }, 7: { cellWidth: 26, halign: 'center' } }
@@ -484,7 +510,18 @@ window.OjkExport = (function () {
             }
           }
 
-          if (isOjkStyle) {
+          if (isOjkClean) {
+      headers = ['No', 'Tanggal', 'Hari', 'Bulan', 'Nama', 'Jam Datang', 'Jam Pulang', 'Tanda Tangan'];
+      rows = effectiveRecords.map((r, i) => {
+        const [, mm, dd] = (r.tanggal || '2026-01-01').split('-');
+        const p = r.profiles || profileMap[r.user_id] || {};
+        return [
+          i + 1, dd, getDayNameID(r.tanggal), MONTHS_ID[Number(mm) - 1] || mm,
+          p.nama_lengkap || meta.pesertaLabel,
+          fmtTimeWIB(r.jam_masuk), fmtTimeWIB(r.jam_pulang), ''
+        ];
+      });
+    } else if (isOjkStyle) {
             data.cell.styles.lineColor = [0, 0, 0];
             data.cell.styles.minCellHeight = 6.6;
           } else {
@@ -569,7 +606,8 @@ window.OjkExport = (function () {
   async function exportWord(type, records, profileMap, cfg, meta, resolveUrl) {
     if (!window.docx?.Document) throw new Error('Pustaka Word (.docx) belum termuat');
     const isAbsensi = type === 'absensi';
-    const isOjkStyle = isAbsensi && meta.absensiStyle === 'ojk';
+    const isOjkClean = isAbsensi && meta.absensiStyle === 'ojk_clean';
+    const isOjkStyle = isAbsensi && (meta.absensiStyle === 'ojk' || isOjkClean);
     const nowStamp = fmtNowTimestamp();
 
     const { Document, Packer, Paragraph, Table, TableRow, TableCell, TextRun, ImageRun, WidthType, AlignmentType } = window.docx;
@@ -607,7 +645,18 @@ window.OjkExport = (function () {
     const effectiveRecords = (isAbsensi && meta.fillWorkdays && meta.startDate && meta.endDate)
       ? expandAllDates(records, meta.startDate, meta.endDate, meta.pesertaLabel, meta.dayScope)
       : records;
-    if (isOjkStyle) {
+    if (isOjkClean) {
+      headers = ['No', 'Tanggal', 'Hari', 'Bulan', 'Nama', 'Jam Datang', 'Jam Pulang', 'Tanda Tangan'];
+      rows = effectiveRecords.map((r, i) => {
+        const [, mm, dd] = (r.tanggal || '2026-01-01').split('-');
+        const p = r.profiles || profileMap[r.user_id] || {};
+        return [
+          i + 1, dd, getDayNameID(r.tanggal), MONTHS_ID[Number(mm) - 1] || mm,
+          p.nama_lengkap || meta.pesertaLabel,
+          fmtTimeWIB(r.jam_masuk), fmtTimeWIB(r.jam_pulang), ''
+        ];
+      });
+    } else if (isOjkStyle) {
       headers = ['No', 'Tanggal', 'Hari', 'Bulan', 'Nama', 'Jam Datang', 'Jam Pulang', 'Status / Keterangan', 'Tanda Tangan'];
       effectiveRecords.forEach((r, i) => {
         const [, mm, dd] = (r.tanggal || '2026-01-01').split('-');

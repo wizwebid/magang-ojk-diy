@@ -1863,3 +1863,6 @@ button.cal-day.st-izin {
   margin-top: 3px;
   overflow-wrap: anywhere;
 }
+@media (max-width: 767px) {
+  #btn-logout { display: none; }
+}

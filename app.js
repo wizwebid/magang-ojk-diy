@@ -723,7 +723,11 @@ async function submitCameraAttendance(direction) {
 
   // PENGINGAT PINTAR SEBELUM PULANG BILA LOGBOOK HARI INI BELUM DIISI
   if (direction === 'pulang' && !state.myLogbook.some((l) => l.tanggal === today)) {
-    const lanjutPulang = confirm('Logbook kegiatan hari ini belum diisi. Tetap lanjut mencatat absen pulang sekarang?');
+    const lanjutPulang = await showConfirmSheet(
+      'Logbook belum diisi',
+      'Logbook kegiatan hari ini belum diisi. Tetap lanjut mencatat absen pulang sekarang?',
+      'Lanjut pulang'
+    );
     if (!lanjutPulang) {
       closeFullScreenCamera();
       switchTab('logbook');
@@ -2948,10 +2952,20 @@ function initV85Features() {
   // 3. Download Virtual ID Card PNG
   $('btn-download-idcard')?.addEventListener('click', downloadVirtualIdCard);
 
-  // 4. Auto-preview foto profil saat dipilih lewat avatar ID card
+  // 4. Auto-preview foto profil saat dipilih lewat avatar ID card / header profil
   $('prof-avatar-input')?.addEventListener('change', (e) => {
     const f = e.target.files?.[0];
-    if (f) showToast('Foto profil baru dipilih. Ketuk "Simpan perubahan profil" untuk menyimpan', 'success');
+    if (!f) return;
+    const url = URL.createObjectURL(f);
+    const imgHtml = `<img src="${url}" alt="Avatar" />`;
+    if ($('profil-hero-avatar')) $('profil-hero-avatar').innerHTML = imgHtml;
+    if ($('idcard-avatar')) $('idcard-avatar').innerHTML = imgHtml;
+    showToast('Foto profil siap. Ketuk "Simpan perubahan profil" untuk menyimpan', 'success');
+  });
+
+  // 4b. Tombol Keluar dari tab Profil (Mobile-Native)
+  $('btn-logout-profil')?.addEventListener('click', () => {
+    $('btn-logout')?.click();
   });
 
   // 5. Delegation tombol Ajukan Koreksi Lupa Pulang
@@ -3050,6 +3064,30 @@ function initV85Features() {
     } finally {
       setBusy(false);
     }
+  });
+}
+
+function showConfirmSheet(title, msg, okLabel = 'Ya, Lanjutkan') {
+  return new Promise((resolve) => {
+    const modal = $('confirm-sheet-modal');
+    if (!modal) return resolve(window.confirm(msg));
+    $('confirm-sheet-title').textContent = title || 'Konfirmasi';
+    $('confirm-sheet-msg').textContent = msg || '';
+    const okBtn = $('btn-confirm-sheet-ok');
+    const cancelBtn = $('btn-confirm-sheet-cancel');
+    okBtn.textContent = okLabel;
+    modal.classList.remove('hidden');
+
+    const cleanup = (val) => {
+      modal.classList.add('hidden');
+      okBtn.removeEventListener('click', onOk);
+      cancelBtn.removeEventListener('click', onCancel);
+      resolve(val);
+    };
+    const onOk = () => cleanup(true);
+    const onCancel = () => cleanup(false);
+    okBtn.addEventListener('click', onOk);
+    cancelBtn.addEventListener('click', onCancel);
   });
 }
 
