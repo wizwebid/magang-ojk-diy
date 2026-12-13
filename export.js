@@ -389,8 +389,8 @@ window.OjkExport = (function () {
       ? expandAllDates(records, meta.startDate, meta.endDate, meta.pesertaLabel, meta.dayScope)
       : records;
     if (isOjkClean) {
-      headers = ['No', 'Tanggal', 'Hari', 'Bulan', 'Nama', 'Jam Datang', 'Jam Pulang', 'Tanda Tangan'];
-      rows = effectiveRecords.map((r, i) => {
+      head = [['No', 'Tanggal', 'Hari', 'Bulan', 'Nama', 'Jam Datang', 'Jam Pulang', 'Tanda Tangan']];
+      body = effectiveRecords.map((r, i) => {
         const [, mm, dd] = (r.tanggal || '2026-01-01').split('-');
         const p = r.profiles || profileMap[r.user_id] || {};
         return [
@@ -511,8 +511,8 @@ window.OjkExport = (function () {
           }
 
           if (isOjkClean) {
-      headers = ['No', 'Tanggal', 'Hari', 'Bulan', 'Nama', 'Jam Datang', 'Jam Pulang', 'Tanda Tangan'];
-      rows = effectiveRecords.map((r, i) => {
+      head = [['No', 'Tanggal', 'Hari', 'Bulan', 'Nama', 'Jam Datang', 'Jam Pulang', 'Tanda Tangan']];
+      body = effectiveRecords.map((r, i) => {
         const [, mm, dd] = (r.tanggal || '2026-01-01').split('-');
         const p = r.profiles || profileMap[r.user_id] || {};
         return [
@@ -647,14 +647,26 @@ window.OjkExport = (function () {
       : records;
     if (isOjkClean) {
       headers = ['No', 'Tanggal', 'Hari', 'Bulan', 'Nama', 'Jam Datang', 'Jam Pulang', 'Tanda Tangan'];
-      rows = effectiveRecords.map((r, i) => {
+      effectiveRecords.forEach((r, i) => {
         const [, mm, dd] = (r.tanggal || '2026-01-01').split('-');
         const p = r.profiles || profileMap[r.user_id] || {};
-        return [
-          i + 1, dd, getDayNameID(r.tanggal), MONTHS_ID[Number(mm) - 1] || mm,
-          p.nama_lengkap || meta.pesertaLabel,
-          fmtTimeWIB(r.jam_masuk), fmtTimeWIB(r.jam_pulang), ''
-        ];
+        const isWk = isWeekendIso(r.tanggal);
+        const isIz = isIzinRecord(r);
+        let fill = null, txtCol = null;
+        if (isWk) { fill = 'FEE2E2'; txtCol = '991B1B'; }
+        else if (isIz) { fill = 'FEF3C7'; txtCol = '92400E'; }
+        dataRows.push(new TableRow({
+          children: [
+            makeTextCell(i + 1, false, AlignmentType.CENTER, false, fill, txtCol),
+            makeTextCell(dd, false, AlignmentType.CENTER, false, fill, txtCol),
+            makeTextCell(getDayNameID(r.tanggal), false, AlignmentType.CENTER, false, fill, txtCol),
+            makeTextCell(MONTHS_ID[Number(mm) - 1] || mm, false, AlignmentType.CENTER, false, fill, txtCol),
+            makeTextCell(p.nama_lengkap || meta.pesertaLabel, false, AlignmentType.LEFT, false, fill, txtCol),
+            makeTextCell(fmtTimeWIB(r.jam_masuk), false, AlignmentType.CENTER, false, fill, txtCol),
+            makeTextCell(fmtTimeWIB(r.jam_pulang), false, AlignmentType.CENTER, false, fill, txtCol),
+            makeTextCell('', false, AlignmentType.CENTER, false, fill, txtCol)
+          ]
+        }));
       });
     } else if (isOjkStyle) {
       headers = ['No', 'Tanggal', 'Hari', 'Bulan', 'Nama', 'Jam Datang', 'Jam Pulang', 'Status / Keterangan', 'Tanda Tangan'];
