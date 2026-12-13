@@ -960,7 +960,7 @@ async function requestEditLogbook(id) {
 }
 
 async function deleteLogbook(id) {
-  if (!confirm('Hapus catatan logbook ini?')) return;
+  if (!(await showConfirmSheet('Hapus logbook?', 'Catatan logbook ini akan dihapus permanen.', 'Ya, Hapus'))) return;
   setBusy(true, 'Menghapus logbook');
   const { error } = await sb.from('logbook').delete().eq('id', id);
   setBusy(false);
@@ -1021,16 +1021,28 @@ document.addEventListener('click', async (e) => {
   else if (action === 'delete-tugas') await deleteTugas(id);
 });
 
+function withMorph(fn) {
+  if (typeof document.startViewTransition === 'function') {
+    document.startViewTransition(fn);
+  } else {
+    fn();
+  }
+}
+
 function switchTab(tabName) {
   const isApproved = state.profile?.status_pendaftaran === 'Disetujui' || state.profile?.role === 'admin' || state.profile?.role === 'mentor';
   if (!isApproved && tabName !== 'profil') {
-    ['beranda', 'absensi', 'logbook', 'laporan', 'admin', 'profil'].forEach((t) => $(`tab-${t}`)?.classList.add('hidden'));
-    $('pending-approval-view').classList.remove('hidden');
+    withMorph(() => {
+      ['beranda', 'absensi', 'logbook', 'laporan', 'admin', 'profil'].forEach((t) => $(`tab-${t}`)?.classList.add('hidden'));
+      $('pending-approval-view').classList.remove('hidden');
+    });
     return;
   }
-  $('pending-approval-view').classList.add('hidden');
-  ['beranda', 'absensi', 'logbook', 'laporan', 'admin', 'profil'].forEach((t) => $(`tab-${t}`)?.classList.toggle('hidden', t !== tabName));
-  document.querySelectorAll('[data-tab]').forEach((btn) => btn.classList.toggle('active', btn.dataset.tab === tabName));
+  withMorph(() => {
+    $('pending-approval-view').classList.add('hidden');
+    ['beranda', 'absensi', 'logbook', 'laporan', 'admin', 'profil'].forEach((t) => $(`tab-${t}`)?.classList.toggle('hidden', t !== tabName));
+    document.querySelectorAll('[data-tab]').forEach((btn) => btn.classList.toggle('active', btn.dataset.tab === tabName));
+  });
   if (tabName === 'laporan') renderLaporanPreview();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -1255,7 +1267,7 @@ $('btn-download-my-cv').addEventListener('click', async () => {
 });
 
 $('btn-delete-my-cv').addEventListener('click', async () => {
-  if (!state.profile?.cv_path || !confirm('Hapus lampiran CV?')) return;
+  if (!state.profile?.cv_path || !(await showConfirmSheet('Hapus CV?', 'Lampiran CV akan dihapus dari penyimpanan.', 'Ya, Hapus'))) return;
   setBusy(true, 'Menghapus CV');
   await sb.storage.from('internship-media').remove([state.profile.cv_path]);
   await sb.from('profiles').update({ cv_path: '', cv_filename: '' }).eq('id', state.session.user.id);
@@ -1940,7 +1952,7 @@ async function approveAbsensi(id, status) {
 }
 
 async function deleteAbsensiAdmin(id) {
-  if (!confirm('Hapus data presensi ini secara permanen?')) return;
+  if (!(await showConfirmSheet('Hapus presensi?', 'Data presensi ini akan dihapus secara permanen.', 'Ya, Hapus'))) return;
   setBusy(true, 'Menghapus presensi');
   const { error } = await sb.from('absensi').delete().eq('id', id);
   setBusy(false);
@@ -2006,7 +2018,7 @@ async function savePlotingMagang(uid) {
 
 async function deletePeserta(uid) {
   const p = state.allProfiles.find((x) => x.id === uid); if (!p) return;
-  if (!confirm(`Hapus permanen peserta "${p.nama_lengkap}" (${p.email}) beserta seluruh data & akun loginnya?`)) return;
+  if (!(await showConfirmSheet('Hapus peserta permanen?', `Hapus akun "${p.nama_lengkap}" (${p.email}) beserta seluruh data presensi dan logbooknya?`, 'Hapus Permanen'))) return;
   setBusy(true, 'Menghapus akun & data permanen');
   const { error } = await sb.rpc('admin_delete_user', { target_user_id: uid });
   setBusy(false);
@@ -2095,7 +2107,7 @@ async function markTugasRead(id) {
 }
 
 async function deleteTugas(id) {
-  if (!confirm('Hapus tugas notifikasi ini?')) return;
+  if (!(await showConfirmSheet('Hapus tugas?', 'Tugas notifikasi ini akan dihapus.', 'Ya, Hapus'))) return;
   const { error } = await sb.from('tugas_notifikasi').delete().eq('id', id);
   if (error) return showToast(error.message, 'error');
   showToast('Tugas dihapus', 'success');
@@ -2112,7 +2124,7 @@ $('pengumuman-form').addEventListener('submit', async (e) => {
 });
 
 async function deletePengumuman(id) {
-  if (!confirm('Hapus pengumuman ini?')) return;
+  if (!(await showConfirmSheet('Hapus pengumuman?', 'Pengumuman ini akan dihapus.', 'Ya, Hapus'))) return;
   await sb.from('pengumuman').delete().eq('id', id);
   showToast('Pengumuman dihapus', 'success'); await loadAllData();
 }
